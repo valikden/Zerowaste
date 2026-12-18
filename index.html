@@ -192,6 +192,71 @@
         </div>
         <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 text-white text-xs font-bold">＋ Додати в холодильник</button>
       </form>
+
+      <!-- Прев'ю фото холодильника -->
+      <div id="fridge-preview-card" class="hidden app-card rounded-2xl p-4 shadow-sm space-y-3 border-sky-500/40">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold">📷 Фото холодильника</h3>
+          <button type="button" onclick="cancelFridgePreview()" class="text-xs font-semibold text-rose-400">✕ Закрити</button>
+        </div>
+        <img id="fridge-preview-img" src="" alt="Фото холодильника" class="w-full max-h-56 object-contain rounded-xl bg-slate-900/50" />
+        <button type="button" onclick="cancelFridgePreview()" class="w-full py-2 rounded-xl bg-slate-500/20 text-xs font-bold">Закрити прев'ю</button>
+      </div>
+
+      <!-- Форма ручного додавання продукту в холодильник -->
+      <form id="add-fridge-form" onsubmit="addFridgeItem(event)" class="hidden app-card rounded-2xl p-4 shadow-sm space-y-3 border-emerald-500/40">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold">＋ Додати продукт вручну</h3>
+          <button type="button" onclick="toggleAddFridgeForm()" class="text-xs font-semibold text-rose-400">✕ Закрити</button>
+        </div>
+        <input id="fridge-name" type="text" required placeholder="Назва (напр. Маскарпоне)" class="w-full px-3 py-2.5 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
+        <div class="grid grid-cols-3 gap-2">
+          <input id="fridge-qty" type="number" min="1" value="1" required placeholder="К-сть" class="px-3 py-2.5 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
+          <select id="fridge-unit" class="px-2 py-2.5 rounded-xl bg-slate-800 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500">
+            <option value="г">г</option>
+            <option value="шт">шт</option>
+            <option value="мл">мл</option>
+          </select>
+          <input id="fridge-price" type="number" step="0.01" min="0" placeholder="Ціна, zł" class="px-3 py-2.5 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="fridge-packs" type="number" min="0" placeholder="Упаковок (шт, напр. 3)" class="px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
+          <input id="fridge-pack-size" type="number" min="0" placeholder="Вага 1 уп (г/мл, напр. 250)" class="px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition">Зберегти в холодильник</button>
+      </form>
+
+      <!-- Список продуктів у холодильнику -->
+      <div id="fridge-list" class="space-y-2"></div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- ВКЛАДКА 3: ЗАКУПКИ                                                  -->
+    <!-- =================================================================== -->
+    <section id="tab-shop" class="hidden space-y-4 animate-fade">
+      <div class="app-card rounded-2xl p-4 shadow-sm space-y-3">
+        <h2 class="text-sm font-bold">🛍️ Додати покупки</h2>
+        <p class="text-[11px] hint-text">Сфотографуй чек (paragon) або окремий цінник — товари одразу додадуться в холодильник.</p>
+        <div class="space-y-2">
+          <button type="button" onclick="openReceiptCamera()" class="w-full py-3 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold shadow-md transition">
+            📸 Сфотографувати чек / paragon
+          </button>
+          <button type="button" onclick="openTagCamera()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-md transition">
+            🏷️ Сфотографувати цінник
+          </button>
+        </div>
+        <input id="receipt-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleReceiptPhoto(event)" />
+        <input id="tag-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleTagPhoto(event)" />
+      </div>
+
+      <div id="receipt-preview-card" class="hidden app-card rounded-2xl p-4 shadow-sm space-y-3 border-indigo-500/40">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold">🧾 Фото чеку</h3>
+          <button type="button" onclick="cancelReceiptPreview()" class="text-xs font-semibold text-rose-400">✕ Закрити</button>
+        </div>
+        <img id="receipt-preview-img" src="" alt="Фото чеку" class="w-full max-h-64 object-contain rounded-xl bg-slate-900/50" />
+        <button type="button" onclick="cancelReceiptPreview()" class="w-full py-2 rounded-xl bg-slate-500/20 text-xs font-bold">Закрити прев'ю</button>
+      </div>
     </section>
 
   </main>
