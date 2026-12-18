@@ -236,8 +236,28 @@
           <input id="fridge-packs" type="number" min="0" placeholder="Упаковок (шт, напр. 3)" class="px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
           <input id="fridge-pack-size" type="number" min="0" placeholder="Вага 1 уп (г/мл, напр. 250)" class="px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
         </div>
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition">Зберегти в холодильник</button>
+        <div class="flex items-center gap-2">
+          <select id="fridge-category" class="flex-1 px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500">
+            <option value="fridge">🧊 Холодильник</option>
+            <option value="pantry">🌾 Комора / крупи</option>
+            <option value="canned">🥫 Консерви / закрутки</option>
+          </select>
+          <label class="flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-2 rounded-xl bg-amber-500/15 text-amber-400 cursor-pointer shrink-0">
+            <input id="fridge-urgent" type="checkbox" class="accent-amber-500" />
+            <span>🔥 Першим</span>
+          </label>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition">Зберегти в запаси</button>
       </form>
+
+      <!-- Фільтр категорій запасів -->
+      <div id="fridge-filter-bar" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <button type="button" onclick="setFridgeFilter('all')" id="filter-all" class="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-500 text-white shrink-0 transition">Усі</button>
+        <button type="button" onclick="setFridgeFilter('urgent')" id="filter-urgent" class="px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0 transition">🔥 Першим</button>
+        <button type="button" onclick="setFridgeFilter('fridge')" id="filter-fridge" class="px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0 transition">🧊 Холодильник</button>
+        <button type="button" onclick="setFridgeFilter('pantry')" id="filter-pantry" class="px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0 transition">🌾 Комора</button>
+        <button type="button" onclick="setFridgeFilter('canned')" id="filter-canned" class="px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0 transition">🥫 Консерви</button>
+      </div>
 
       <!-- Список продуктів у холодильнику -->
       <div id="fridge-list" class="space-y-2"></div>
@@ -247,8 +267,24 @@
     <!-- ВКЛАДКА 3: ЗАКУПКИ                                                  -->
     <!-- =================================================================== -->
     <section id="tab-shop" class="hidden space-y-4 animate-fade">
+      <!-- Список покупок -->
       <div class="app-card rounded-2xl p-4 shadow-sm space-y-3">
-        <h2 class="text-sm font-bold">🛍️ Додати покупки</h2>
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold">🛒 Список покупок</h2>
+          <span id="shop-count-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">0 поз.</span>
+        </div>
+        <form onsubmit="addShoppingItem(event)" class="flex gap-2">
+          <input id="shop-item-name" type="text" required placeholder="Що докупити (напр. Яйця, 10 шт)" class="flex-1 px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
+          <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shrink-0">＋</button>
+        </form>
+        <div id="shopping-list" class="space-y-1.5"></div>
+        <button type="button" id="move-bought-btn" onclick="moveBoughtToFridge()" class="hidden w-full py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-[11px] font-bold transition">
+          🧊 Перенести куплене в запаси
+        </button>
+      </div>
+
+      <div class="app-card rounded-2xl p-4 shadow-sm space-y-3">
+        <h2 class="text-sm font-bold">🛍️ Додати покупки по фото</h2>
         <p class="text-[11px] hint-text">Сфотографуй чек (paragon) або окремий цінник — товари одразу додадуться в холодильник.</p>
         <div class="space-y-2">
           <button type="button" onclick="openReceiptCamera()" class="w-full py-3 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold shadow-md transition">
@@ -362,12 +398,7 @@
     let voiceRecognition = null;
     let isListeningVoice = false;
     let expandedMeals = {};
-
-    function toggleMealDetails(slot) {
-      const key = `${state.selectedDay}_${slot}`;
-      expandedMeals[key] = !expandedMeals[key];
-      renderMenu();
-    }
+    let fridgeFilter = 'all';
 
     function getTodayIndex() {
       const d = new Date().getDay();
@@ -377,288 +408,84 @@
     function createEmptyWeekMenu() {
       const menu = {};
       for (let i = 0; i < 7; i++) {
-        menu[i] = {
-          breakfast: null,
-          lunch: null,
-          dinner: null
-        };
+        menu[i] = { breakfast: null, lunch: null, dinner: null };
       }
       return menu;
     }
 
-    function getDefaultState() {
-      return {
-        adults: 2,
-        kids: 1,
-        selectedDay: getTodayIndex(),
-        enabledSlots: { breakfast: true, lunch: true, dinner: true },
-        fridge: [],
-        weekMenu: createEmptyWeekMenu()
-      };
-    }
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return getDefaultState();
-        const parsed = JSON.parse(raw);
-        if (!parsed.weekMenu) parsed.weekMenu = createEmptyWeekMenu();
-        if (!parsed.enabledSlots) parsed.enabledSlots = { breakfast: true, lunch: true, dinner: true };
-        if (!Array.isArray(parsed.fridge)) parsed.fridge = [];
-        return parsed;
-      } catch (e) {
-        return getDefaultState();
-      }
-    }
-
-    let state = loadState();
-
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      scheduleCloudPush();
+    function getMultiplier() {
+      return Math.max(0.5, Number(state.adults || 1) + Number(state.kids || 0) * 0.6);
     }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
+      if (!el) return;
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
     }
 
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        scheduleCloudPush();
+      } catch (e) {}
+    }
+
     function switchTab(tab) {
       ['menu', 'fridge', 'shop'].forEach(t => {
-        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        const sec = document.getElementById('tab-' + t);
         const nav = document.getElementById('nav-' + t);
-        if (t === tab) {
-          nav.className = 'flex flex-col items-center justify-center py-2 rounded-xl bg-emerald-500/15 text-emerald-400 transition';
-        } else {
-          nav.className = 'flex flex-col items-center justify-center py-2 rounded-xl hint-text transition';
+        if (sec) sec.classList.toggle('hidden', t !== tab);
+        if (nav) {
+          nav.className = t === tab
+            ? 'flex flex-col items-center justify-center py-2 rounded-xl bg-emerald-500/15 text-emerald-400 transition'
+            : 'flex flex-col items-center justify-center py-2 rounded-xl hint-text transition';
         }
       });
     }
 
-    function getMultiplier() {
-      return state.adults + state.kids * 0.5;
+    function toggleAddFridgeForm() {
+      const form = document.getElementById('add-fridge-form');
+      if (form) form.classList.toggle('hidden');
     }
 
     function changeFamily(type, delta) {
-      if (type === 'adults') state.adults = Math.max(1, state.adults + delta);
-      if (type === 'kids') state.kids = Math.max(0, state.kids + delta);
+      if (type === 'adults') {
+        state.adults = Math.max(1, (state.adults || 1) + delta);
+      } else {
+        state.kids = Math.max(0, (state.kids || 0) + delta);
+      }
       saveState();
       renderMenu();
     }
 
-    function selectDay(dayIndex) {
-      state.selectedDay = dayIndex;
+    function selectDay(dayIdx) {
+      state.selectedDay = dayIdx;
       saveState();
       renderMenu();
     }
 
     function toggleMealSlot(slot) {
-      const current = state.enabledSlots[slot];
-      const activeCount = Object.values(state.enabledSlots).filter(Boolean).length;
-      if (current && activeCount <= 1) {
-        showToast('Залиш хоча б один прийом їжі');
-        return;
-      }
-      state.enabledSlots[slot] = !current;
+      state.enabledSlots[slot] = !state.enabledSlots[slot];
       saveState();
       renderMenu();
     }
 
-    function cookMeal(slot) {
-      const meal = state.weekMenu[state.selectedDay][slot];
-      if (!meal || meal.cooked) return;
-      const mult = getMultiplier();
-      meal.ingredients.forEach(ing => {
-        const needed = Math.round(ing.baseQty * mult);
-        const item = state.fridge.find(f => f.name.toLowerCase().includes(ing.name.toLowerCase()));
-        if (item) {
-          item.qty = Math.max(0, item.qty - needed);
-        }
-      });
-      state.fridge = state.fridge.filter(f => f.qty > 0);
-      meal.cooked = true;
+    function toggleMealDetails(slot) {
+      const key = `${state.selectedDay}_${slot}`;
+      expandedMeals[key] = !expandedMeals[key];
+      renderMenu();
+    }
+
+    function markMealCooked(slot) {
+      const meal = state.weekMenu?.[state.selectedDay]?.[slot];
+      if (!meal) return;
+      meal.cooked = !meal.cooked;
       saveState();
-      renderAll();
-      showToast('Приготував! Продукти списано з холодильника');
-    }
-
-    function renderMenu() {
-      document.getElementById('adults-count').textContent = state.adults;
-      document.getElementById('kids-count').textContent = state.kids;
-
-      const todayIdx = getTodayIndex();
-      document.getElementById('days-bar').innerHTML = DAYS.map((day, idx) => {
-        const isActive = idx === state.selectedDay;
-        const isToday = idx === todayIdx;
-        return `
-          <button type="button" onclick="selectDay(${idx})" class="flex-1 min-w-[44px] py-2 px-1 rounded-xl text-xs font-bold transition ${
-            isActive ? 'bg-emerald-500 text-white shadow-md' : 'app-card hint-text'
-          }">
-            <div>${day}</div>
-            ${isToday ? `<div class="text-[8px] opacity-80">•</div>` : ''}
-          </button>
-        `;
-      }).join('');
-
-      const slotMeta = [
-        { key: 'breakfast', label: '☀️ Сніданок' },
-        { key: 'lunch', label: '🍲 Обід' },
-        { key: 'dinner', label: '🌙 Вечеря' }
-      ];
-
-      slotMeta.forEach(meta => {
-        const btn = document.getElementById('toggle-' + meta.key);
-        if (!btn) return;
-        const enabled = state.enabledSlots[meta.key];
-        if (enabled) {
-          btn.textContent = `${meta.label} ✓`;
-          btn.className = 'py-2 px-2 rounded-xl text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 transition';
-        } else {
-          btn.textContent = meta.label;
-          btn.className = 'py-2 px-2 rounded-xl text-[11px] font-bold app-card text-slate-200 border border-slate-500/25 transition';
-        }
-      });
-
-      document.getElementById('zero-waste-badge').textContent = `${state.fridge.length} прод.`;
-      const balanceEl = document.getElementById('balance-list');
-      if (state.fridge.length === 0) {
-        balanceEl.innerHTML = `<p>Холодильник порожній. Додай продукти у вкладці «Холодильник» або через фото чеку.</p>`;
-      } else {
-        balanceEl.innerHTML = state.fridge.slice(0, 4).map(f =>
-          `<div class="flex justify-between"><span>${f.name}</span><span class="font-bold text-emerald-400">${f.qty} ${f.unit}</span></div>`
-        ).join('');
-      }
-
-      const mult = getMultiplier();
-      const dayMenu = state.weekMenu[state.selectedDay];
-      const activeSlots = slotMeta.filter(meta => state.enabledSlots[meta.key]);
-      const hasAnyGeneratedMeal = activeSlots.some(meta => dayMenu[meta.key]);
-
-      if (!hasAnyGeneratedMeal) {
-        const dayName = DAYS[state.selectedDay];
-        document.getElementById('meals-container').innerHTML = `
-          <div class="app-card rounded-2xl p-6 text-center space-y-2 shadow-sm">
-            <div class="text-3xl">📋</div>
-            <h3 class="text-sm font-bold">Меню на ${dayName} ще не згенеровано</h3>
-            <p class="text-[11px] hint-text leading-relaxed">
-              Вибери потрібні прийоми їжі зверху та натисни <strong>«✨ Згенерувати меню з моїх продуктів (ШІ)»</strong>.
-            </p>
-          </div>
-        `;
-        return;
-      }
-
-      document.getElementById('meals-container').innerHTML = activeSlots
-        .map(meta => {
-          const meal = dayMenu[meta.key];
-          if (!meal) {
-            return `
-              <div class="app-card rounded-2xl p-4 space-y-1.5 shadow-sm opacity-75">
-                <span class="text-[11px] font-bold text-emerald-400">${meta.label}</span>
-                <p class="text-xs hint-text">Для цього прийому їжі страва ще не згенерована.</p>
-              </div>
-            `;
-          }
-          const isOpen = Boolean(expandedMeals[`${state.selectedDay}_${meta.key}`]);
-          const ingText = meal.ingredients.map(i => `${i.name}: ${Math.round(i.baseQty * mult)} ${i.unit}`).join(' · ');
-          const ingListHtml = meal.ingredients.map(i =>
-            `<li class="flex justify-between gap-2"><span>• ${i.name}</span><span class="font-semibold text-emerald-400 shrink-0">${Math.round(i.baseQty * mult)} ${i.unit}</span></li>`
-          ).join('');
-          const stepsHtml = Array.isArray(meal.steps) && meal.steps.length > 0
-            ? meal.steps.map((s, idx) => `<li class="flex gap-1.5"><span class="font-bold text-emerald-400 shrink-0">${idx + 1}.</span><span>${s}</span></li>`).join('')
-            : `<li class="hint-text">Натисни «🔄 Замінити», щоб ШІ додав покроковий рецепт.</li>`;
-
-          return `
-            <div class="app-card rounded-2xl p-4 space-y-2.5 shadow-sm ${meal.cooked ? 'opacity-60' : ''}">
-              <div onclick="toggleMealDetails('${meta.key}')" class="cursor-pointer select-none space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] font-bold text-emerald-400">${meta.label}</span>
-                  <div class="flex items-center gap-1.5">
-                    ${meal.cooked ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400">✓ Приготовано</span>' : ''}
-                    <span class="text-[10px] font-semibold hint-text px-2 py-0.5 rounded-full bg-slate-500/15">${isOpen ? '▲ Згорнути' : '▼ Рецепт'}</span>
-                  </div>
-                </div>
-                <h3 class="text-sm font-bold">${meal.title}</h3>
-                <p class="text-[11px] hint-text">${ingText}</p>
-              </div>
-
-              <div class="meal-details ${isOpen ? 'open' : ''}">
-                <div class="space-y-2.5 pt-2 border-t border-slate-500/15 text-[11px]">
-                  <div>
-                    <div class="font-bold text-emerald-400 mb-1">🧂 Інгредієнти:</div>
-                    <ul class="space-y-0.5">${ingListHtml}</ul>
-                  </div>
-                  <div>
-                    <div class="font-bold text-emerald-400 mb-1">👨‍🍳 Як приготувати:</div>
-                    <ol class="space-y-1 leading-relaxed">${stepsHtml}</ol>
-                  </div>
-                </div>
-              </div>
-
-              <div class="flex gap-2 pt-1">
-                ${meal.cooked
-                  ? `<button type="button" onclick="toggleMealSlot('${meta.key}')" class="px-3 py-2 rounded-xl bg-slate-500/15 hover:bg-slate-500/25 text-xs font-semibold transition">
-                      ✕ Приховати
-                    </button>`
-                  : `<button type="button" id="replace-btn-${meta.key}" onclick="replaceSingleMealWithAI('${meta.key}')" class="px-3 py-2 rounded-xl bg-slate-500/15 hover:bg-slate-500/25 text-xs font-semibold transition">
-                      🔄 Замінити
-                    </button>`
-                }
-                <button type="button" onclick="cookMeal('${meta.key}')" ${meal.cooked ? 'disabled' : ''} class="flex-1 py-2 rounded-xl ${meal.cooked ? 'bg-slate-500/20 hint-text' : 'bg-emerald-500 hover:bg-emerald-600 text-white'} text-xs font-bold transition">
-                  ${meal.cooked ? 'Готово' : '✓ Приготував'}
-                </button>
-              </div>
-            </div>
-          `;
-        }).join('');
-    }
-
-    function toggleAddFridgeForm() {
-      document.getElementById('add-fridge-form').classList.toggle('hidden');
-    }
-
-    function addFridgeItem(e) {
-      e.preventDefault();
-      const name = document.getElementById('fridge-name').value.trim();
-      const rawQty = Math.max(1, Math.round(Number(document.getElementById('fridge-qty').value) || 1));
-      const unit = document.getElementById('fridge-unit').value;
-      const price = Number(document.getElementById('fridge-price').value) || 0;
-      const packs = Math.max(0, Math.round(Number(document.getElementById('fridge-packs').value) || 0));
-      const packSize = Math.max(0, Math.round(Number(document.getElementById('fridge-pack-size').value) || 0));
-      if (!name) return;
-
-      let finalQty = rawQty;
-      let finalUnit = unit;
-      let packMeta = null;
-
-      if (packs > 0 && packSize > 0) {
-        finalQty = packs * packSize;
-        finalUnit = unit === 'шт' ? 'г' : unit;
-        packMeta = { packs, packSize, unit: finalUnit };
-      }
-
-      const existing = state.fridge.find(f => f.name.toLowerCase() === name.toLowerCase());
-      if (existing) {
-        existing.qty += finalQty;
-        if (price > 0) existing.pricePerUnit = price;
-        if (packMeta) {
-          existing.packMeta = {
-            packs: (existing.packMeta?.packs || 0) + packMeta.packs,
-            packSize: packMeta.packSize,
-            unit: packMeta.unit
-          };
-        }
-      } else {
-        state.fridge.unshift({ id: 'm_' + Date.now(), name, qty: finalQty, unit: finalUnit, pricePerUnit: price, packMeta });
-      }
-      saveState();
-      renderAll();
-      e.target.reset();
-      toggleAddFridgeForm();
-      showToast(packMeta ? `Додано: ${name} (${packMeta.packs}×${packMeta.packSize} ${packMeta.unit})` : `Додано: ${name}`);
+      renderMenu();
+      showToast(meal.cooked ? `✓ Приготовано: ${meal.title}` : `Відмінено: ${meal.title}`);
     }
 
     function updateFridgeQty(id, delta) {
@@ -666,7 +493,9 @@
       if (!item) return;
       const step = item.unit === 'шт' ? 1 : 50;
       item.qty = Math.max(0, item.qty + delta * step);
-      if (item.qty === 0) state.fridge = state.fridge.filter(f => f.id !== id);
+      if (item.qty === 0) {
+        state.fridge = state.fridge.filter(f => f.id !== id);
+      }
       saveState();
       renderAll();
     }
@@ -677,32 +506,207 @@
       renderAll();
     }
 
-    function renderFridge() {
-      const el = document.getElementById('fridge-list');
-      if (state.fridge.length === 0) {
-        el.innerHTML = `<div class="app-card rounded-2xl p-6 text-center space-y-2">
-          <div class="text-3xl">🧊</div>
-          <p class="text-xs font-bold">У холодильнику поки порожньо</p>
-          <p class="text-[11px] hint-text">Зроби фото холодильника або додай продукти вручну</p>
-        </div>`;
+    function renderMenu() {
+      const adultsEl = document.getElementById('adults-count');
+      const kidsEl = document.getElementById('kids-count');
+      if (adultsEl) adultsEl.textContent = state.adults;
+      if (kidsEl) kidsEl.textContent = state.kids;
+
+      const daysBar = document.getElementById('days-bar');
+      if (daysBar) {
+        daysBar.innerHTML = DAYS.map((d, i) => `
+          <button type="button" onclick="selectDay(${i})" class="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition ${state.selectedDay === i ? 'bg-emerald-500 text-white shadow-sm' : 'app-card hint-text'}">${d}</button>
+        `).join('');
+      }
+
+      const slotMeta = {
+        breakfast: { icon: '☀️', label: 'Сніданок' },
+        lunch: { icon: '🍲', label: 'Обід' },
+        dinner: { icon: '🌙', label: 'Вечеря' }
+      };
+
+      ['breakfast', 'lunch', 'dinner'].forEach(slot => {
+        const btn = document.getElementById('toggle-' + slot);
+        if (!btn) return;
+        const active = Boolean(state.enabledSlots[slot]);
+        btn.textContent = `${slotMeta[slot].icon} ${slotMeta[slot].label}${active ? ' ✓' : ''}`;
+        btn.className = active
+          ? 'py-2 px-2 rounded-xl text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 transition'
+          : 'py-2 px-2 rounded-xl text-[11px] font-bold bg-slate-500/10 hint-text border border-transparent transition';
+      });
+
+      const badge = document.getElementById('zero-waste-badge');
+      const balanceList = document.getElementById('balance-list');
+      const urgentItems = state.fridge.filter(f => f.urgent);
+      if (badge) badge.textContent = `${state.fridge.length} продуктів`;
+      if (balanceList) {
+        balanceList.innerHTML = state.fridge.length === 0
+          ? `<p>Додай продукти у вкладці «Холодильник», щоб ШІ склав меню.</p>`
+          : (urgentItems.length > 0
+              ? `<p class="text-amber-400 font-semibold">🔥 З'їсти першим: ${urgentItems.map(u => u.name).join(', ')}</p>`
+              : `<p>Усі запаси готові до генерації Zero-Waste меню.</p>`);
+      }
+
+      const container = document.getElementById('meals-container');
+      if (!container) return;
+      const dayMenu = state.weekMenu[state.selectedDay] || {};
+      const mult = getMultiplier();
+      const activeSlots = ['breakfast', 'lunch', 'dinner'].filter(s => state.enabledSlots[s]);
+
+      if (activeSlots.length === 0) {
+        container.innerHTML = `<div class="app-card rounded-2xl p-5 text-center text-xs hint-text">Увімкни хоча б один прийом їжі зверху.</div>`;
         return;
       }
-      el.innerHTML = state.fridge.map(item => `
-        <div class="app-card rounded-2xl p-3.5 flex items-center justify-between gap-2 shadow-sm">
-          <div class="min-w-0">
-            <h4 class="text-xs font-bold truncate">${item.name}</h4>
-            <p class="text-[10px] hint-text">${
-              item.packMeta && item.packMeta.packs > 0
-                ? `${item.packMeta.packs} × ${item.packMeta.packSize} ${item.packMeta.unit} · `
-                : ''
-            }${item.pricePerUnit > 0 ? item.pricePerUnit.toFixed(2) + ' zł' : 'без ціни'}</p>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" onclick="updateFridgeQty('${item.id}', -1)" class="w-7 h-7 rounded-lg bg-slate-500/20 text-xs font-bold">−</button>
-            <span class="text-xs font-bold min-w-[54px] text-center">${item.qty} ${item.unit}</span>
-            <button type="button" onclick="updateFridgeQty('${item.id}', 1)" class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 text-xs font-bold">+</button>
-            <button type="button" onclick="removeFridgeItem('${item.id}')" class="w-7 h-7 rounded-lg bg-rose-500/15 text-rose-400 text-xs font-bold ml-1">✕</button>
-          </div>
+
+      container.innerHTML = activeSlots.map(slot => {
+        const meal = dayMenu[slot];
+        const meta = slotMeta[slot];
+        if (!meal) {
+          return `
+            <div class="app-card rounded-2xl p-4 shadow-sm flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[10px] font-bold hint-text uppercase">${meta.icon} ${meta.label}</div>
+                <div class="text-xs font-semibold mt-0.5">Ще не заплановано</div>
+              </div>
+              <button type="button" id="replace-btn-${slot}" onclick="replaceSingleMealWithAI('${slot}')" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 text-indigo-300 text-[11px] font-bold transition">✨ Підібрати</button>
+            </div>`;
+        }
+
+        const isOpen = Boolean(expandedMeals[`${state.selectedDay}_${slot}`]);
+        const ingHtml = (meal.ingredients || []).map(ing => {
+          const qty = Math.max(1, Math.round((Number(ing.baseQty) || 0) * mult));
+          return `<li class="flex justify-between text-[11px]"><span>• ${ing.name}</span><span class="font-semibold text-emerald-400">${qty} ${ing.unit || 'г'}</span></li>`;
+        }).join('');
+        const stepsHtml = Array.isArray(meal.steps) && meal.steps.length > 0
+          ? meal.steps.map((st, idx) => `<li class="text-[11px] leading-relaxed"><span class="font-bold text-indigo-300">${idx + 1}.</span> ${st}</li>`).join('')
+          : `<li class="text-[11px] hint-text">Змішай та приготуй інгредієнти до готовності.</li>`;
+
+        return `
+          <div class="app-card rounded-2xl p-4 shadow-sm space-y-2.5 ${meal.cooked ? 'opacity-70' : ''}">
+            <button type="button" onclick="toggleMealDetails('${slot}')" class="w-full text-left flex items-start justify-between gap-2">
+              <div>
+                <div class="text-[10px] font-bold hint-text uppercase">${meta.icon} ${meta.label}</div>
+                <h4 class="text-sm font-bold mt-0.5 ${meal.cooked ? 'line-through' : ''}">${meal.title}</h4>
+              </div>
+              <span class="text-xs hint-text mt-1">${isOpen ? '▲' : '▼'}</span>
+            </button>
+            <div class="meal-details ${isOpen ? 'open' : ''}">
+              <div>
+                <div class="pt-2 border-t border-slate-500/15 space-y-2.5">
+                  <div>
+                    <div class="text-[10px] font-bold uppercase hint-text mb-1">Інгредієнти (на вашу сім'ю)</div>
+                    <ul class="space-y-1">${ingHtml}</ul>
+                  </div>
+                  <div>
+                    <div class="text-[10px] font-bold uppercase hint-text mb-1">Як приготувати</div>
+                    <ol class="space-y-1">${stepsHtml}</ol>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button type="button" id="replace-btn-${slot}" onclick="replaceSingleMealWithAI('${slot}')" class="py-2 rounded-xl bg-slate-500/15 hover:bg-slate-500/25 text-[11px] font-bold transition">🔄 Замінити</button>
+              <button type="button" onclick="markMealCooked('${slot}')" class="py-2 rounded-xl ${meal.cooked ? 'bg-slate-500/20 text-slate-300' : 'bg-emerald-500/20 text-emerald-400'} text-[11px] font-bold transition">${meal.cooked ? '✓ Готово' : '👨‍🍳 Приготував'}</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    let state = loadState();
+
+    const CATEGORY_META = {
+      fridge: { label: 'Холодильник', icon: '🧊' },
+      pantry: { label: 'Комора', icon: '🌾' },
+      canned: { label: 'Консерви', icon: '🥫' }
+    };
+
+    function setFridgeFilter(filter) {
+      fridgeFilter = filter;
+      renderFridge();
+    }
+
+    function toggleUrgent(id) {
+      const item = state.fridge.find(f => f.id === id);
+      if (!item) return;
+      item.urgent = !item.urgent;
+      saveState();
+      renderAll();
+      showToast(item.urgent ? `🔥 "${item.name}" — з'їсти першим` : `Знято пріоритет з "${item.name}"`);
+    }
+
+    function addShoppingItem(e) {
+      e.preventDefault();
+      const input = document.getElementById('shop-item-name');
+      const name = input.value.trim();
+      if (!name) return;
+      if (!Array.isArray(state.shoppingList)) state.shoppingList = [];
+      state.shoppingList.unshift({ id: 'sh_' + Date.now(), name, checked: false });
+      input.value = '';
+      saveState();
+      renderShoppingList();
+    }
+
+    function toggleShoppingItem(id) {
+      if (!Array.isArray(state.shoppingList)) return;
+      const item = state.shoppingList.find(s => s.id === id);
+      if (!item) return;
+      item.checked = !item.checked;
+      saveState();
+      renderShoppingList();
+    }
+
+    function removeShoppingItem(id) {
+      if (!Array.isArray(state.shoppingList)) return;
+      state.shoppingList = state.shoppingList.filter(s => s.id !== id);
+      saveState();
+      renderShoppingList();
+    }
+
+    function moveBoughtToFridge() {
+      if (!Array.isArray(state.shoppingList)) return;
+      const bought = state.shoppingList.filter(s => s.checked);
+      if (bought.length === 0) return;
+      bought.forEach((b, idx) => {
+        state.fridge.unshift({
+          id: 'buy_' + Date.now() + '_' + idx,
+          name: b.name,
+          qty: 1,
+          unit: 'шт',
+          pricePerUnit: 0,
+          category: 'fridge',
+          urgent: false,
+          packMeta: null
+        });
+      });
+      state.shoppingList = state.shoppingList.filter(s => !s.checked);
+      saveState();
+      renderAll();
+      showToast(`🧊 Перенесено в запаси: ${bought.length} поз.`);
+    }
+
+    function renderShoppingList() {
+      const listEl = document.getElementById('shopping-list');
+      const badgeEl = document.getElementById('shop-count-badge');
+      const moveBtn = document.getElementById('move-bought-btn');
+      if (!listEl || !badgeEl || !moveBtn) return;
+      if (!Array.isArray(state.shoppingList)) state.shoppingList = [];
+      badgeEl.textContent = `${state.shoppingList.length} поз.`;
+
+      const boughtCount = state.shoppingList.filter(s => s.checked).length;
+      moveBtn.classList.toggle('hidden', boughtCount === 0);
+
+      if (state.shoppingList.length === 0) {
+        listEl.innerHTML = `<p class="text-[11px] hint-text text-center py-2">Список покупок порожній.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = state.shoppingList.map(item => `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-slate-500/10">
+          <button type="button" onclick="toggleShoppingItem('${item.id}')" class="flex items-center gap-2 min-w-0 flex-1 text-left">
+            <span class="w-4 h-4 rounded border flex items-center justify-center text-[10px] shrink-0 ${item.checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-500/40'}">${item.checked ? '✓' : ''}</span>
+            <span class="text-xs truncate ${item.checked ? 'line-through hint-text' : ''}">${item.name}</span>
+          </button>
+          <button type="button" onclick="removeShoppingItem('${item.id}')" class="text-xs text-rose-400 font-bold px-1.5">✕</button>
         </div>
       `).join('');
     }
@@ -773,7 +777,9 @@
         img.src = e.target.result;
         img.classList.remove('hidden');
         document.getElementById('tag-form').classList.remove('hidden');
-        switchTab('shop');
+        switchTab('fridge');
+        event.target.value = '';
+        showToast('Фото цінника готове!');
       };
       reader.readAsDataURL(file);
     }
@@ -782,27 +788,153 @@
       tagMode = mode;
       const wBtn = document.getElementById('tag-mode-weight');
       const pBtn = document.getElementById('tag-mode-pcs');
-      const amtInput = document.getElementById('tag-amount');
       const packsRow = document.getElementById('tag-packs-row');
+      const amtInput = document.getElementById('tag-amount');
       if (mode === 'weight') {
         wBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white';
         pBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-slate-500/15 hint-text';
-        amtInput.placeholder = 'Вага, кг (напр. 0.853)';
-        amtInput.step = '0.001';
         packsRow.classList.add('hidden');
+        amtInput.placeholder = 'Вага, кг (напр. 0.853)';
       } else {
         pBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white';
         wBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-slate-500/15 hint-text';
-        amtInput.placeholder = 'Кількість, шт (напр. 3)';
-        amtInput.step = '1';
         packsRow.classList.remove('hidden');
+        amtInput.placeholder = 'Кількість, шт (напр. 2)';
       }
     }
 
     function cancelTagForm() {
       document.getElementById('tag-form').classList.add('hidden');
-      document.getElementById('tag-preview-img').classList.add('hidden');
-      document.getElementById('tag-preview-img').src = '';
+      const img = document.getElementById('tag-preview-img');
+      img.src = '';
+      img.classList.add('hidden');
+    }
+
+    function getDefaultState() {
+      return {
+        adults: 2,
+        kids: 1,
+        selectedDay: getTodayIndex(),
+        enabledSlots: { breakfast: true, lunch: true, dinner: true },
+        fridge: [],
+        shoppingList: [],
+        weekMenu: createEmptyWeekMenu()
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        if (!parsed.weekMenu) parsed.weekMenu = createEmptyWeekMenu();
+        if (!parsed.enabledSlots) parsed.enabledSlots = { breakfast: true, lunch: true, dinner: true };
+        if (!Array.isArray(parsed.fridge)) parsed.fridge = [];
+        if (!Array.isArray(parsed.shoppingList)) parsed.shoppingList = [];
+        return parsed;
+      } catch (e) {
+        return getDefaultState();
+      }
+    }
+    function addFridgeItem(e) {
+      e.preventDefault();
+      const name = document.getElementById('fridge-name').value.trim();
+      const rawQty = Math.max(1, Math.round(Number(document.getElementById('fridge-qty').value) || 1));
+      const unit = document.getElementById('fridge-unit').value;
+      const price = Number(document.getElementById('fridge-price').value) || 0;
+      const packs = Math.max(0, Math.round(Number(document.getElementById('fridge-packs').value) || 0));
+      const packSize = Math.max(0, Math.round(Number(document.getElementById('fridge-pack-size').value) || 0));
+      const category = document.getElementById('fridge-category').value || 'fridge';
+      const urgent = Boolean(document.getElementById('fridge-urgent').checked);
+      if (!name) return;
+
+      let finalQty = rawQty;
+      let finalUnit = unit;
+      let packMeta = null;
+
+      if (packs > 0 && packSize > 0) {
+        finalQty = packs * packSize;
+        finalUnit = unit === 'шт' ? 'г' : unit;
+        packMeta = { packs, packSize, unit: finalUnit };
+      }
+
+      const existing = state.fridge.find(f => f.name.toLowerCase() === name.toLowerCase());
+      if (existing) {
+        existing.qty += finalQty;
+        if (price > 0) existing.pricePerUnit = price;
+        existing.category = category;
+        if (urgent) existing.urgent = true;
+        if (packMeta) {
+          existing.packMeta = {
+            packs: (existing.packMeta?.packs || 0) + packMeta.packs,
+            packSize: packMeta.packSize,
+            unit: packMeta.unit
+          };
+        }
+      } else {
+        state.fridge.unshift({ id: 'm_' + Date.now(), name, qty: finalQty, unit: finalUnit, pricePerUnit: price, category, urgent, packMeta });
+      }
+      saveState();
+      renderAll();
+      e.target.reset();
+      toggleAddFridgeForm();
+      showToast(packMeta ? `Додано: ${name} (${packMeta.packs}×${packMeta.packSize} ${packMeta.unit})` : `Додано: ${name}`);
+    }
+    function renderFridge() {
+      ['all', 'urgent', 'fridge', 'pantry', 'canned'].forEach(f => {
+        const b = document.getElementById('filter-' + f);
+        if (!b) return;
+        b.className = fridgeFilter === f
+          ? 'px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-500 text-white shrink-0 transition'
+          : 'px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0 transition';
+      });
+
+      const el = document.getElementById('fridge-list');
+      if (!el) return;
+      const filtered = state.fridge.filter(item => {
+        const cat = item.category || 'fridge';
+        if (fridgeFilter === 'all') return true;
+        if (fridgeFilter === 'urgent') return Boolean(item.urgent);
+        return cat === fridgeFilter;
+      });
+
+      if (filtered.length === 0) {
+        el.innerHTML = `<div class="app-card rounded-2xl p-6 text-center space-y-2">
+          <div class="text-3xl">🧊</div>
+          <p class="text-xs font-bold">${state.fridge.length === 0 ? 'У запасах поки порожньо' : 'У цій категорії поки нічого немає'}</p>
+          <p class="text-[11px] hint-text">Додай продукти голосом, фото або вручну</p>
+        </div>`;
+        return;
+      }
+
+      // Сортуємо: спочатку ті, що треба з'їсти першими
+      const sorted = [...filtered].sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0));
+
+      el.innerHTML = sorted.map(item => {
+        const cat = CATEGORY_META[item.category || 'fridge'] || CATEGORY_META.fridge;
+        return `
+        <div class="app-card rounded-2xl p-3.5 flex items-center justify-between gap-2 shadow-sm ${item.urgent ? 'border-amber-500/50' : ''}">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px]" title="${cat.label}">${cat.icon}</span>
+              <h4 class="text-xs font-bold truncate">${item.name}</h4>
+              ${item.urgent ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 shrink-0">🔥 Першим</span>' : ''}
+            </div>
+            <p class="text-[10px] hint-text">${
+              item.packMeta && item.packMeta.packs > 0
+                ? `${item.packMeta.packs} × ${item.packMeta.packSize} ${item.packMeta.unit} · `
+                : ''
+            }${item.pricePerUnit > 0 ? item.pricePerUnit.toFixed(2) + ' zł' : cat.label}</p>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="toggleUrgent('${item.id}')" title="З'їсти першим" class="w-7 h-7 rounded-lg text-xs font-bold ${item.urgent ? 'bg-amber-500/25 text-amber-400' : 'bg-slate-500/15 hint-text'}">🔥</button>
+            <button type="button" onclick="updateFridgeQty('${item.id}', -1)" class="w-7 h-7 rounded-lg bg-slate-500/20 text-xs font-bold">−</button>
+            <span class="text-xs font-bold min-w-[48px] text-center">${item.qty} ${item.unit}</span>
+            <button type="button" onclick="updateFridgeQty('${item.id}', 1)" class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 text-xs font-bold">+</button>
+            <button type="button" onclick="removeFridgeItem('${item.id}')" class="w-7 h-7 rounded-lg bg-rose-500/15 text-rose-400 text-xs font-bold">✕</button>
+          </div>
+        </div>`;
+      }).join('');
     }
 
     function addFromTag(e) {
@@ -810,19 +942,26 @@
       const name = document.getElementById('tag-name').value.trim();
       const amount = Number(document.getElementById('tag-amount').value) || 0;
       const price = Number(document.getElementById('tag-price').value) || 0;
-      const packSize = Math.max(0, Math.round(Number(document.getElementById('tag-pack-size').value) || 0));
-      const packUnit = document.getElementById('tag-pack-unit').value || 'г';
       if (!name || amount <= 0) return;
 
-      let qty = tagMode === 'weight' ? Math.round(amount * 1000) : Math.round(amount);
-      let unit = tagMode === 'weight' ? 'г' : 'шт';
+      let qty = amount;
+      let unit = 'г';
       let packMeta = null;
 
-      if (tagMode === 'pcs' && packSize > 0) {
-        const packs = Math.round(amount);
-        qty = packs * packSize;
-        unit = packUnit;
-        packMeta = { packs, packSize, unit: packUnit };
+      if (tagMode === 'weight') {
+        qty = Math.round(amount * 1000);
+        unit = 'г';
+      } else {
+        const packSize = Math.max(0, Math.round(Number(document.getElementById('tag-pack-size').value) || 0));
+        const packUnit = document.getElementById('tag-pack-unit').value || 'г';
+        if (packSize > 0) {
+          qty = Math.round(amount * packSize);
+          unit = packUnit;
+          packMeta = { packs: Math.round(amount), packSize, unit: packUnit };
+        } else {
+          qty = Math.round(amount);
+          unit = 'шт';
+        }
       }
 
       const existing = state.fridge.find(f => f.name.toLowerCase() === name.toLowerCase());
@@ -837,7 +976,7 @@
           };
         }
       } else {
-        state.fridge.unshift({ id: 'tag_' + Date.now(), name, qty, unit, pricePerUnit: price, packMeta });
+        state.fridge.unshift({ id: 'tag_' + Date.now(), name, qty, unit, pricePerUnit: price, category: 'fridge', urgent: false, packMeta });
       }
       saveState();
       renderAll();
@@ -1136,6 +1275,7 @@
 
       try {
         const fridgeList = state.fridge.map(f => `${f.name} (${f.qty} ${f.unit})`).join(', ');
+        const urgentList = state.fridge.filter(f => f.urgent).map(f => f.name).join(', ');
         const dayName = DAYS[state.selectedDay];
         const activeSlots = ['breakfast', 'lunch', 'dinner'].filter(s => state.enabledSlots[s]);
         const slotLabels = { breakfast: 'сніданок', lunch: 'обід', dinner: 'вечеря' };
@@ -1143,8 +1283,7 @@
         const formatExample = activeSlots.map(s => `"${s}":{"title":"Назва страви","ingredients":[{"name":"Точна назва продукту з холодильника","baseQty":80,"unit":"г"}],"steps":["Крок 1","Крок 2","Крок 3"]}`).join(',');
         const mult = getMultiplier();
 
-        const prompt = `У мене в холодильнику є ТІЛЬКИ такі продукти: ${fridgeList}. Склади ПРОСТЕ, ШВИДКЕ, домашнє меню (${slotsText}) на день (${dayName}) для сім'ї з ${state.adults} дорослих і ${state.kids} дітей (коефіцієнт порцій mult = ${mult}).
-ГОЛОВНА МЕТА — Zero Waste: максимально використати наявні продукти, щоб нічого не зіпсувалося і не довелося викидати!
+        const prompt = `У мене в холодильнику і коморі є ТІЛЬКИ такі продукти: ${fridgeList}.${urgentList ? `\nПРІОРИТЕТ «З'ЇСТИ ПЕРШИМ» (обов'язково використай у найближчих стравах, бо можуть зіпсуватися): ${urgentList}.` : ''} Склади ПРОСТЕ, ШВИДКЕ, домашнє меню (${slotsText}) на день (${dayName}) для сім'ї з ${state.adults} дорослих і ${state.kids} дітей (коефіцієнт порцій mult = ${mult}).
 ВАЖЛИВО:
 1) Обирай прості, звичні, швидкі страви без складних ресторанних технік і дорогих інгредієнтів.
 2) НЕ вигадуй продукти, яких немає в списку! Можна лише базові спеції/сіль/воду/олію.
@@ -1610,6 +1749,7 @@
     function renderAll() {
       renderMenu();
       renderFridge();
+      renderShoppingList();
     }
 
     window.addEventListener('DOMContentLoaded', () => {
