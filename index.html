@@ -877,6 +877,13 @@
       }
       return { ok: false, error: lastErr };
     }
+
+    function getCloudCfg() {
+      try {
+        return JSON.parse(localStorage.getItem(CLOUD_SETTINGS_KEY) || '{}');
+      } catch (e) {
+        return {};
+      }
     }
 
     function updateCloudStatusBadge() {
