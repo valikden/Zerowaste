@@ -737,22 +737,41 @@
           ? 'Розпізнай усі продукти харчування з цього чеку (paragon). Поверни ТІЛЬКИ JSON-масив без зайвого тексту у форматі: [{"name":"Назва українською","qty":500,"unit":"г","pricePerUnit":12.99}]. Якщо вага в кг — переведи в грами ("г"). Якщо на штуки — "шт".'
           : 'Розпізнай продукти харчування на цьому фото холодильника. Оціни приблизну кількість. Поверни ТІЛЬКИ JSON-масив без зайвого тексту у форматі: [{"name":"Назва українською","qty":250,"unit":"г","pricePerUnit":0}]. Використовуй "г", "шт" або "мл".';
 
-        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: prompt },
-                { inlineData: { mimeType, data: base64Data } }
-              ]
-            }],
-            generationConfig: { responseMimeType: 'application/json' }
-          })
-        });
+        const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+        let data = null;
+        let lastErrText = '';
 
-        const data = await response.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+        for (const model of models) {
+          const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: prompt },
+                  { inlineData: { mimeType, data: base64Data } }
+                ]
+              }],
+              generationConfig: { responseMimeType: 'application/json' }
+            })
+          });
+
+          const json = await response.json();
+          if (response.ok && json?.candidates?.[0]?.content?.parts?.[0]?.text) {
+            data = json;
+            break;
+          } else {
+            lastErrText = json?.error?.message || `HTTP ${response.status}`;
+          }
+        }
+
+        if (!data) {
+          showToast('Помилка API: ' + lastErrText.slice(0, 60));
+          return;
+        }
+
+        let rawText = data.candidates[0].content.parts[0].text.trim();
+        rawText = rawText.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
         const items = JSON.parse(rawText);
 
         if (!Array.isArray(items) || items.length === 0) {
