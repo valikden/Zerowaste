@@ -613,6 +613,7 @@
         lastFridgeDataUrl = e.target.result;
         document.getElementById('fridge-preview-img').src = e.target.result;
         document.getElementById('fridge-preview-card').classList.remove('hidden');
+        event.target.value = '';
         showToast('Фото холодильника готове!');
       };
       reader.readAsDataURL(file);
@@ -634,9 +635,13 @@
       const reader = new FileReader();
       reader.onload = function(e) {
         lastReceiptDataUrl = e.target.result;
-        document.getElementById('receipt-preview-img').src = e.target.result;
-        document.getElementById('receipt-preview-card').classList.remove('hidden');
+        const img = document.getElementById('receipt-preview-img');
+        const card = document.getElementById('receipt-preview-card');
+        img.src = e.target.result;
+        card.classList.remove('hidden');
         switchTab('shop');
+        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        event.target.value = '';
         showToast('Фото чеку готове!');
       };
       reader.readAsDataURL(file);
@@ -933,26 +938,33 @@
 
         const prompt = `У мене в холодильнику є ТІЛЬКИ такі продукти: ${fridgeList}. Склади реальне, смачне меню (${slotsText}) на день (${dayName}) для сім'ї з ${state.adults} дорослих і ${state.kids} дітей, використовуючи ТІЛЬКИ ці продукти (Zero Waste). НЕ вигадуй продукти, яких немає в списку! Можна лише базові спеції/сіль/воду/олію. Поверни ТІЛЬКИ JSON-об'єкт без зайвого тексту у такому форматі: {${formatExample}}. baseQty — це порція на 1 дорослого.`;
 
-        const models = ['gemini-3.8-flash', 'gemini-2.5-flash'];
+        const models = ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-2.5-flash-lite'];
         let data = null;
         let lastErrText = '';
 
         for (const model of models) {
-          const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { responseMimeType: 'application/json' }
-            })
-          });
-          const json = await response.json();
-          if (response.ok && json?.candidates?.[0]?.content?.parts?.[0]?.text) {
-            data = json;
-            break;
-          } else {
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { responseMimeType: 'application/json' }
+              })
+            });
+            const json = await response.json();
+            if (response.ok && json?.candidates?.[0]?.content?.parts?.[0]?.text) {
+              data = json;
+              break;
+            }
             lastErrText = json?.error?.message || `HTTP ${response.status}`;
+            if (response.status === 503 || /high demand|overloaded|unavailable/i.test(lastErrText)) {
+              await new Promise(r => setTimeout(r, 900 * (attempt + 1)));
+              continue;
+            }
+            break;
           }
+          if (data) break;
         }
 
         if (!data) {
@@ -1014,26 +1026,33 @@
 
         const prompt = `У мене в холодильнику є ТІЛЬКИ такі продукти: ${fridgeList}. Запропонуй ІНШУ страву на ${slotLabels[slot]} (не "${currentTitle}") для сім'ї з ${state.adults} дорослих і ${state.kids} дітей, використовуючи ТІЛЬКИ ці продукти (Zero Waste). НЕ вигадуй продукти, яких немає в списку! Можна лише базові спеції/сіль/воду/олію. Поверни ТІЛЬКИ JSON-об'єкт без зайвого тексту у форматі: {"title":"Назва страви","ingredients":[{"name":"Точна назва продукту з холодильника","baseQty":80,"unit":"г"}]}. baseQty — це порція на 1 дорослого.`;
 
-        const models = ['gemini-3.8-flash', 'gemini-2.5-flash'];
+        const models = ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-2.5-flash-lite'];
         let data = null;
         let lastErrText = '';
 
         for (const model of models) {
-          const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { responseMimeType: 'application/json' }
-            })
-          });
-          const json = await response.json();
-          if (response.ok && json?.candidates?.[0]?.content?.parts?.[0]?.text) {
-            data = json;
-            break;
-          } else {
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { responseMimeType: 'application/json' }
+              })
+            });
+            const json = await response.json();
+            if (response.ok && json?.candidates?.[0]?.content?.parts?.[0]?.text) {
+              data = json;
+              break;
+            }
             lastErrText = json?.error?.message || `HTTP ${response.status}`;
+            if (response.status === 503 || /high demand|overloaded|unavailable/i.test(lastErrText)) {
+              await new Promise(r => setTimeout(r, 900 * (attempt + 1)));
+              continue;
+            }
+            break;
           }
+          if (data) break;
         }
 
         if (!data) {
@@ -1060,6 +1079,158 @@
       } catch (err) {
         console.error(err);
         showToast('Помилка заміни страви');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = originalText;
+        }
+      }
+    }
+
+    // Стиснення фото перед відправкою в Gemini (швидше та менше шансів отримати помилку розміру)
+    function prepareImageForGemini(dataUrl, maxSide = 1280) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = function() {
+          let { width, height } = img;
+          if (width > maxSide || height > maxSide) {
+            if (width >= height) {
+              height = Math.round((height * maxSide) / width);
+              width = maxSide;
+            } else {
+              width = Math.round((width * maxSide) / height);
+              height = maxSide;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          const compressed = canvas.toDataURL('image/jpeg', 0.82);
+          const base64 = compressed.split(',')[1] || '';
+          resolve({ mimeType: 'image/jpeg', base64 });
+        };
+        img.onerror = function() {
+          const match = /^data:([^;]+);base64,(.+)$/.exec(dataUrl || '');
+          resolve(match ? { mimeType: match[1], base64: match[2] } : { mimeType: 'image/jpeg', base64: '' });
+        };
+        img.src = dataUrl;
+      });
+    }
+
+    async function analyzePhotoWithAI(kind) {
+      const apiKey = getAiKey();
+      if (!apiKey) {
+        openAiSettings();
+        showToast('Спочатку підключи ШІ-ключ');
+        return;
+      }
+
+      const dataUrl = kind === 'receipt' ? lastReceiptDataUrl : lastFridgeDataUrl;
+      if (!dataUrl) {
+        showToast('Спочатку зроби фото');
+        return;
+      }
+
+      const btnId = kind === 'receipt' ? 'analyze-receipt-btn' : 'analyze-fridge-btn';
+      const btn = document.getElementById(btnId);
+      const originalText = btn ? btn.textContent : '✨ Розпізнати';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ ШІ розпізнає...';
+      }
+
+      try {
+        const image = await prepareImageForGemini(dataUrl);
+        if (!image.base64) {
+          showToast('Не вдалося прочитати фото');
+          return;
+        }
+
+        const prompt = kind === 'receipt'
+          ? 'Розпізнай продукти з цього чеку (paragon). Поверни ТІЛЬКИ JSON-масив без зайвого тексту у форматі: [{"name":"Назва українською","qty":500,"unit":"г","pricePerUnit":0}]. Для ваги в кг переведи у грами ("г"), для штук — "шт", для рідин — "мл". Якщо ціна невідома, став 0.'
+          : 'Розпізнай продукти на фото холодильника. Поверни ТІЛЬКИ JSON-масив без зайвого тексту у форматі: [{"name":"Назва українською","qty":300,"unit":"г","pricePerUnit":0}]. Використовуй одиниці "г", "шт" або "мл".';
+
+        const models = ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-2.5-flash-lite'];
+        let data = null;
+        let lastErrText = '';
+
+        for (const model of models) {
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{
+                  parts: [
+                    { text: prompt },
+                    { inline_data: { mime_type: image.mimeType, data: image.base64 } }
+                  ]
+                }],
+                generationConfig: { responseMimeType: 'application/json' }
+              })
+            });
+            const json = await response.json();
+            if (response.ok && json?.candidates?.[0]?.content?.parts?.[0]?.text) {
+              data = json;
+              break;
+            }
+            lastErrText = json?.error?.message || `HTTP ${response.status}`;
+            if (response.status === 503 || /high demand|overloaded|unavailable/i.test(lastErrText)) {
+              await new Promise(r => setTimeout(r, 900 * (attempt + 1)));
+              continue;
+            }
+            break;
+          }
+          if (data) break;
+        }
+
+        if (!data) {
+          showToast('Помилка API: ' + lastErrText.slice(0, 60));
+          return;
+        }
+
+        let rawText = data.candidates[0].content.parts[0].text.trim();
+        rawText = rawText.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
+        const items = JSON.parse(rawText);
+
+        if (!Array.isArray(items) || items.length === 0) {
+          showToast('ШІ не знайшов товарів на фото');
+          return;
+        }
+
+        let addedCount = 0;
+        items.forEach(raw => {
+          const name = String(raw?.name || '').trim();
+          const qty = Math.max(1, Math.round(Number(raw?.qty) || 1));
+          const unit = ['г', 'шт', 'мл'].includes(raw?.unit) ? raw.unit : 'г';
+          const pricePerUnit = Number(raw?.pricePerUnit) || 0;
+          if (!name) return;
+
+          const existing = state.fridge.find(f => f.name.toLowerCase() === name.toLowerCase());
+          if (existing) {
+            existing.qty += qty;
+            if (pricePerUnit > 0) existing.pricePerUnit = pricePerUnit;
+          } else {
+            state.fridge.unshift({ id: 'ai_' + Date.now() + '_' + addedCount, name, qty, unit, pricePerUnit });
+          }
+          addedCount++;
+        });
+
+        saveState();
+        renderAll();
+
+        if (kind === 'receipt') {
+          cancelReceiptPreview();
+          switchTab('fridge');
+        } else {
+          cancelFridgePreview();
+        }
+        showToast(`✨ Додано в холодильник: ${addedCount} поз.`);
+      } catch (err) {
+        console.error(err);
+        showToast('Помилка розпізнавання фото');
       } finally {
         if (btn) {
           btn.disabled = false;
