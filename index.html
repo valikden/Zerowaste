@@ -161,83 +161,9 @@
           <button type="button" onclick="stopVoiceAdd()" class="text-[11px] font-semibold text-rose-400">✕ Стоп</button>
         </div>
         <p id="voice-transcript" class="text-[11px] hint-text italic">Наприклад: «три маскарпоне по 250 грам і десяток яєць»</p>
-      </div>
-
-      <!-- Прев'ю фото холодильника -->
-      <div id="fridge-preview-card" class="hidden app-card rounded-2xl p-4 shadow-sm space-y-3 border-sky-500/40">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-bold flex items-center gap-1.5"><span>🧊</span> Фото холодильника</h3>
-          <button type="button" onclick="cancelFridgePreview()" class="text-xs font-semibold text-rose-400">✕ Закрити</button>
-        </div>
-        <img id="fridge-preview-img" src="" alt="Фото холодильника" class="w-full max-h-56 object-contain rounded-xl bg-slate-900/50" />
-        <button type="button" id="analyze-fridge-btn" onclick="analyzePhotoWithAI('fridge')" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold transition">
-          ✨ Розпізнати продукти через ШІ
-        </button>
-        <p class="text-[11px] hint-text leading-relaxed">
-          Натисни кнопку вище — ШІ знайде продукти на фото та одразу додасть їх у холодильник.
-        </p>
-      </div>
-
-      <!-- Форма ручного додавання продукту в холодильник -->
-      <form id="add-fridge-form" onsubmit="addFridgeItem(event)" class="hidden app-card rounded-2xl p-4 space-y-3 shadow-sm">
-        <h3 class="text-xs font-bold">Новий продукт у холодильник</h3>
-        <input id="fridge-name" type="text" required placeholder="Напр. Маскарпоне, Яйця, Йогурт" class="w-full px-3 py-2.5 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
-        <div class="grid grid-cols-3 gap-2">
-          <input id="fridge-qty" type="number" step="1" min="1" required placeholder="К-сть (250)" class="px-3 py-2.5 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
-          <select id="fridge-unit" class="px-2 py-2.5 rounded-xl bg-slate-800 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500">
-            <option value="г">г</option>
-            <option value="шт">шт</option>
-            <option value="мл">мл</option>
-          </select>
-          <input id="fridge-price" type="number" step="0.01" min="0" placeholder="zł / кг" class="px-3 py-2.5 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <input id="fridge-packs" type="number" step="1" min="1" placeholder="Упаковок (напр. 3)" class="px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
-          <input id="fridge-pack-size" type="number" step="1" min="1" placeholder="Вага 1 уп. (напр. 250)" class="px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
-        </div>
-        <p class="text-[10px] hint-text">Якщо заповниш «Упаковок» і «Вага 1 уп.», додасться одразу загальна вага (напр. 3 × 250 г = 750 г).</p>
-        <div class="flex gap-2">
-          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-white text-xs font-bold">Зберегти</button>
-          <button type="button" onclick="toggleAddFridgeForm()" class="px-4 py-2.5 rounded-xl bg-slate-500/15 text-xs font-semibold">Скасувати</button>
-        </div>
-      </form>
-
-      <!-- Список продуктів у холодильнику -->
-      <div id="fridge-list" class="space-y-2.5"></div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- ВКЛАДКА 3: ЗАКУПКИ (ЧЕК / ЦІННИК)                                   -->
-    <!-- =================================================================== -->
-    <section id="tab-shop" class="hidden space-y-4 animate-fade">
-      <div class="app-card rounded-2xl p-4 space-y-3 shadow-sm">
-        <h2 class="text-sm font-bold">🛍️ Додати покупки</h2>
-        <p class="text-[11px] hint-text leading-relaxed">
-          Сфотографуй чек (paragon) після магазину або окремий цінник — товари одразу додадуться в холодильник.
-        </p>
-        <button type="button" onclick="openReceiptCamera()" class="w-full py-3.5 rounded-2xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold shadow-md flex items-center justify-center gap-2 transition">
-          <span>📸</span> Сфотографувати чек / paragon
-        </button>
-        <button type="button" onclick="openTagCamera()" class="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-md flex items-center justify-center gap-2 transition">
-          <span>🏷️</span> Сфотографувати цінник
-        </button>
-      </div>
-
-      <input id="receipt-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleReceiptPhoto(event)" />
-      <input id="tag-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleTagPhoto(event)" />
-
-      <!-- Прев'ю фото чеку -->
-      <div id="receipt-preview-card" class="hidden app-card rounded-2xl p-4 shadow-sm space-y-3 border-indigo-500/40">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-bold flex items-center gap-1.5"><span>🧾</span> Фото чеку</h3>
-          <button type="button" onclick="cancelReceiptPreview()" class="text-xs font-semibold text-rose-400">✕ Закрити</button>
-        </div>
-        <img id="receipt-preview-img" src="" alt="Фото чеку" class="w-full max-h-64 object-contain rounded-xl bg-slate-900/50" />
-        <div class="flex gap-2">
-          <button type="button" id="analyze-receipt-btn" onclick="analyzePhotoWithAI('receipt')" class="flex-1 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold transition">
-            ✨ Розпізнати чек через ШІ
-          </button>
-          <button type="button" onclick="openReceiptCamera()" class="px-3 py-2.5 rounded-xl bg-slate-500/15 text-xs font-semibold">Перезняти</button>
+        <div class="flex gap-2 pt-1">
+          <input id="voice-manual-input" type="text" placeholder="Або продиктуй клавіатурою..." class="flex-1 px-2.5 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-[11px] focus:outline-none focus:border-violet-500" />
+          <button type="button" onclick="submitManualVoiceText()" class="px-3 py-2 rounded-xl bg-violet-500 text-white text-[11px] font-bold">OK</button>
         </div>
       </div>
 
@@ -1316,6 +1242,27 @@
     // =========================================================================
     // ГОЛОСОВЕ ДОДАВАННЯ ПРОДУКТІВ У ХОЛОДИЛЬНИК
     // =========================================================================
+    function resetVoiceUI(hideCard = false) {
+      isListeningVoice = false;
+      const btnLabel = document.getElementById('voice-add-label');
+      if (btnLabel) btnLabel.textContent = 'Голосом';
+      if (hideCard) {
+        const statusCard = document.getElementById('voice-status-card');
+        if (statusCard) statusCard.classList.add('hidden');
+      }
+    }
+
+    function submitManualVoiceText() {
+      const input = document.getElementById('voice-manual-input');
+      if (!input) return;
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      stopVoiceAdd();
+      resetVoiceUI(true);
+      parseVoiceTextWithAI(text);
+    }
+
     function startVoiceAdd() {
       const apiKey = getAiKey();
       const orKey = getOpenRouterKey();
@@ -1325,80 +1272,101 @@
         return;
       }
 
-      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRec) {
-        showToast('Голосовий ввід не підтримується у цьому браузері');
-        return;
-      }
-
       if (isListeningVoice && voiceRecognition) {
         stopVoiceAdd();
         return;
       }
 
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       const statusCard = document.getElementById('voice-status-card');
       const transcriptEl = document.getElementById('voice-transcript');
       const btnLabel = document.getElementById('voice-add-label');
 
-      voiceRecognition = new SpeechRec();
-      voiceRecognition.lang = 'uk-UA';
-      voiceRecognition.interimResults = true;
-      voiceRecognition.maxAlternatives = 1;
-
-      let finalTranscript = '';
-
-      voiceRecognition.onstart = () => {
-        isListeningVoice = true;
+      if (!SpeechRec) {
         if (statusCard) statusCard.classList.remove('hidden');
-        if (transcriptEl) transcriptEl.textContent = 'Говори... (наприклад: «2 масла по 200 грам, літр молока»)';
-        if (btnLabel) btnLabel.textContent = 'Стоп';
-      };
-
-      voiceRecognition.onresult = (event) => {
-        let interim = '';
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const text = event.results[i][0].transcript;
-          if (event.results[i].isFinal) {
-            finalTranscript += text + ' ';
-          } else {
-            interim += text;
-          }
-        }
-        if (transcriptEl) {
-          transcriptEl.textContent = (finalTranscript + interim).trim() || 'Слухаю...';
-        }
-      };
-
-      voiceRecognition.onerror = (event) => {
-        isListeningVoice = false;
-        if (btnLabel) btnLabel.textContent = 'Голосом';
-        if (statusCard) statusCard.classList.add('hidden');
-        if (event.error === 'not-allowed') {
-          showToast('Дай доступ до мікрофона');
-        } else if (event.error !== 'aborted') {
-          showToast('Помилка мікрофона: ' + event.error);
-        }
-      };
-
-      voiceRecognition.onend = () => {
-        isListeningVoice = false;
-        if (btnLabel) btnLabel.textContent = 'Голосом';
-        const textToParse = finalTranscript.trim();
-        if (textToParse) {
-          if (statusCard) statusCard.classList.add('hidden');
-          parseVoiceTextWithAI(textToParse);
-        } else if (statusCard) {
-          statusCard.classList.add('hidden');
-        }
-      };
-
-      try {
-        voiceRecognition.start();
-      } catch (e) {
-        isListeningVoice = false;
-        if (btnLabel) btnLabel.textContent = 'Голосом';
-        showToast('Не вдалося запустити мікрофон');
+        showToast('Натисни мікрофон на клавіатурі');
+        return;
       }
+
+      // Повністю вбиваємо старий екземпляр, якщо він залишився
+      if (voiceRecognition) {
+        try {
+          voiceRecognition.onstart = null;
+          voiceRecognition.onresult = null;
+          voiceRecognition.onerror = null;
+          voiceRecognition.onend = null;
+          voiceRecognition.abort();
+        } catch (e) {}
+        voiceRecognition = null;
+      }
+
+      if (statusCard) statusCard.classList.remove('hidden');
+      if (transcriptEl) transcriptEl.textContent = 'Запуск мікрофона...';
+
+      // Невелика пауза 150 мс критично важлива для повторного старту в iOS / WebView
+      setTimeout(() => {
+        try {
+          const recognition = new SpeechRec();
+          voiceRecognition = recognition;
+          recognition.lang = 'uk-UA';
+          recognition.interimResults = true;
+          recognition.maxAlternatives = 1;
+
+          let finalTranscript = '';
+
+          recognition.onstart = () => {
+            isListeningVoice = true;
+            if (statusCard) statusCard.classList.remove('hidden');
+            if (transcriptEl) transcriptEl.textContent = 'Говори... (наприклад: «2 масла по 200 грам, літр молока»)';
+            if (btnLabel) btnLabel.textContent = 'Стоп';
+          };
+
+          recognition.onresult = (event) => {
+            let interim = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const text = event.results[i][0].transcript;
+              if (event.results[i].isFinal) {
+                finalTranscript += text + ' ';
+              } else {
+                interim += text;
+              }
+            }
+            if (transcriptEl) {
+              transcriptEl.textContent = (finalTranscript + interim).trim() || 'Слухаю...';
+            }
+          };
+
+          recognition.onerror = (event) => {
+            voiceRecognition = null;
+            if (event.error === 'not-allowed') {
+              resetVoiceUI(false);
+              if (transcriptEl) transcriptEl.textContent = 'Мікрофон заблоковано. Продиктуй через клавіатуру нижче 👇';
+              showToast('Дай доступ до мікрофона');
+            } else if (event.error !== 'aborted') {
+              resetVoiceUI(false);
+              if (transcriptEl) transcriptEl.textContent = 'Збій мікрофона. Можна продиктувати через поле нижче 👇';
+              showToast('Помилка мікрофона: ' + event.error);
+            } else {
+              resetVoiceUI(true);
+            }
+          };
+
+          recognition.onend = () => {
+            voiceRecognition = null;
+            const textToParse = finalTranscript.trim();
+            resetVoiceUI(true);
+            if (textToParse) {
+              parseVoiceTextWithAI(textToParse);
+            }
+          };
+
+          recognition.start();
+        } catch (e) {
+          voiceRecognition = null;
+          resetVoiceUI(false);
+          if (transcriptEl) transcriptEl.textContent = 'Браузер не пустив мікрофон повторно. Продиктуй у поле нижче 👇';
+        }
+      }, 150);
     }
 
     function stopVoiceAdd() {
@@ -1407,9 +1375,7 @@
           voiceRecognition.stop();
         } catch (e) {}
       }
-      isListeningVoice = false;
-      const btnLabel = document.getElementById('voice-add-label');
-      if (btnLabel) btnLabel.textContent = 'Голосом';
+      resetVoiceUI(false);
     }
 
     async function parseVoiceTextWithAI(spokenText) {
@@ -1458,11 +1424,17 @@
 
         let items = null;
         if (data) {
-          items = parseJsonFromAiText(data.candidates[0].content.parts[0].text);
+          const parsed = parseJsonFromAiText(data.candidates[0].content.parts[0].text);
+          items = Array.isArray(parsed)
+            ? parsed
+            : (parsed?.items || parsed?.products || parsed?.fridge || (parsed && parsed.name ? [parsed] : null));
         } else if (orKey) {
           const orRes = await callOpenRouterJson(prompt, null);
           if (orRes.ok) {
-            items = orRes.data;
+            const parsed = orRes.data;
+            items = Array.isArray(parsed)
+              ? parsed
+              : (parsed?.items || parsed?.products || parsed?.fridge || (parsed && parsed.name ? [parsed] : null));
           } else {
             showToast('Помилка API: ' + (orRes.error || lastErrText).slice(0, 60));
             return;
@@ -1511,8 +1483,8 @@
         renderAll();
         showToast(`🎤 Додано голосом: ${addedCount} поз.`);
       } catch (err) {
-        console.error(err);
-        showToast('Помилка розпізнавання голосу');
+        console.error('Voice parse error:', err);
+        showToast('Помилка: ' + (err?.message || 'не вдалося розібрати').slice(0, 50));
       } finally {
         if (btnLabel) btnLabel.textContent = 'Голосом';
       }
