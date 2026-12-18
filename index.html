@@ -46,6 +46,19 @@
     .animate-fade {
       animation: fadeIn 0.2s ease-out;
     }
+    .meal-details {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.25s ease-out, opacity 0.2s ease-out;
+      opacity: 0;
+    }
+    .meal-details.open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    .meal-details > div {
+      overflow: hidden;
+    }
   </style>
 </head>
 <body class="min-h-screen pb-24">
@@ -348,6 +361,13 @@
     let cloudSyncTimer = null;
     let voiceRecognition = null;
     let isListeningVoice = false;
+    let expandedMeals = {};
+
+    function toggleMealDetails(slot) {
+      const key = `${state.selectedDay}_${slot}`;
+      expandedMeals[key] = !expandedMeals[key];
+      renderMenu();
+    }
 
     function getTodayIndex() {
       const d = new Date().getDay();
@@ -542,15 +562,42 @@
               </div>
             `;
           }
+          const isOpen = Boolean(expandedMeals[`${state.selectedDay}_${meta.key}`]);
           const ingText = meal.ingredients.map(i => `${i.name}: ${Math.round(i.baseQty * mult)} ${i.unit}`).join(' · ');
+          const ingListHtml = meal.ingredients.map(i =>
+            `<li class="flex justify-between gap-2"><span>• ${i.name}</span><span class="font-semibold text-emerald-400 shrink-0">${Math.round(i.baseQty * mult)} ${i.unit}</span></li>`
+          ).join('');
+          const stepsHtml = Array.isArray(meal.steps) && meal.steps.length > 0
+            ? meal.steps.map((s, idx) => `<li class="flex gap-1.5"><span class="font-bold text-emerald-400 shrink-0">${idx + 1}.</span><span>${s}</span></li>`).join('')
+            : `<li class="hint-text">Натисни «🔄 Замінити», щоб ШІ додав покроковий рецепт.</li>`;
+
           return `
             <div class="app-card rounded-2xl p-4 space-y-2.5 shadow-sm ${meal.cooked ? 'opacity-60' : ''}">
-              <div class="flex items-center justify-between">
-                <span class="text-[11px] font-bold text-emerald-400">${meta.label}</span>
-                ${meal.cooked ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400">✓ Приготовано</span>' : ''}
+              <div onclick="toggleMealDetails('${meta.key}')" class="cursor-pointer select-none space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold text-emerald-400">${meta.label}</span>
+                  <div class="flex items-center gap-1.5">
+                    ${meal.cooked ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400">✓ Приготовано</span>' : ''}
+                    <span class="text-[10px] font-semibold hint-text px-2 py-0.5 rounded-full bg-slate-500/15">${isOpen ? '▲ Згорнути' : '▼ Рецепт'}</span>
+                  </div>
+                </div>
+                <h3 class="text-sm font-bold">${meal.title}</h3>
+                <p class="text-[11px] hint-text">${ingText}</p>
               </div>
-              <h3 class="text-sm font-bold">${meal.title}</h3>
-              <p class="text-[11px] hint-text">${ingText}</p>
+
+              <div class="meal-details ${isOpen ? 'open' : ''}">
+                <div class="space-y-2.5 pt-2 border-t border-slate-500/15 text-[11px]">
+                  <div>
+                    <div class="font-bold text-emerald-400 mb-1">🧂 Інгредієнти:</div>
+                    <ul class="space-y-0.5">${ingListHtml}</ul>
+                  </div>
+                  <div>
+                    <div class="font-bold text-emerald-400 mb-1">👨‍🍳 Як приготувати:</div>
+                    <ol class="space-y-1 leading-relaxed">${stepsHtml}</ol>
+                  </div>
+                </div>
+              </div>
+
               <div class="flex gap-2 pt-1">
                 ${meal.cooked
                   ? `<button type="button" onclick="toggleMealSlot('${meta.key}')" class="px-3 py-2 rounded-xl bg-slate-500/15 hover:bg-slate-500/25 text-xs font-semibold transition">
@@ -1093,14 +1140,17 @@
         const activeSlots = ['breakfast', 'lunch', 'dinner'].filter(s => state.enabledSlots[s]);
         const slotLabels = { breakfast: 'сніданок', lunch: 'обід', dinner: 'вечеря' };
         const slotsText = activeSlots.map(s => slotLabels[s]).join(', ');
-        const formatExample = activeSlots.map(s => `"${s}":{"title":"Назва страви","ingredients":[{"name":"Точна назва продукту з холодильника","baseQty":80,"unit":"г"}]}`).join(',');
+        const formatExample = activeSlots.map(s => `"${s}":{"title":"Назва страви","ingredients":[{"name":"Точна назва продукту з холодильника","baseQty":80,"unit":"г"}],"steps":["Крок 1","Крок 2","Крок 3"]}`).join(',');
         const mult = getMultiplier();
 
-        const prompt = `У мене в холодильнику є ТІЛЬКИ такі продукти: ${fridgeList}. Склади реальне, смачне меню (${slotsText}) на день (${dayName}) для сім'ї з ${state.adults} дорослих і ${state.kids} дітей (коефіцієнт порцій mult = ${mult}), використовуючи ТІЛЬКИ ці продукти (Zero Waste).
+        const prompt = `У мене в холодильнику є ТІЛЬКИ такі продукти: ${fridgeList}. Склади ПРОСТЕ, ШВИДКЕ, домашнє меню (${slotsText}) на день (${dayName}) для сім'ї з ${state.adults} дорослих і ${state.kids} дітей (коефіцієнт порцій mult = ${mult}).
+ГОЛОВНА МЕТА — Zero Waste: максимально використати наявні продукти, щоб нічого не зіпсувалося і не довелося викидати!
 ВАЖЛИВО:
-1) НЕ вигадуй продукти, яких немає в списку! Можна лише базові спеції/сіль/воду/олію.
-2) baseQty — це порція на 1 дорослого. Додаток помножить її на ${mult}.
-3) СУМА (baseQty * ${mult}) по ВСІХ прийомах їжі за день для кожного продукту НЕ ПОВИННА перевищувати його наявну кількість у холодильнику! Якщо продукту мало — використовуй його тільки в 1 страві, а не в усіх.
+1) Обирай прості, звичні, швидкі страви без складних ресторанних технік і дорогих інгредієнтів.
+2) НЕ вигадуй продукти, яких немає в списку! Можна лише базові спеції/сіль/воду/олію.
+3) baseQty — це порція на 1 дорослого. Додаток помножить її на ${mult}.
+4) СУМА (baseQty * ${mult}) по ВСІХ прийомах їжі за день для кожного продукту НЕ ПОВИННА перевищувати його наявну кількість у холодильнику! Якщо продукту мало — використовуй його тільки в 1 страві, а не в усіх.
+5) Для кожної страви обов'язково додай 3-5 коротких і зрозумілих кроків приготування в "steps".
 Поверни ТІЛЬКИ JSON-об'єкт без зайвого тексту у такому форматі: {${formatExample}}.`;
 
         const models = ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-2.5-flash-lite'];
@@ -1187,6 +1237,7 @@
               state.weekMenu[state.selectedDay][slot] = {
                 title: plan[slot].title,
                 ingredients: clampedIngredients,
+                steps: Array.isArray(plan[slot].steps) ? plan[slot].steps : [],
                 cooked: false
               };
             }
@@ -1232,11 +1283,11 @@
         const currentTitle = currentMeal ? currentMeal.title : '';
         const slotLabels = { breakfast: 'сніданок', lunch: 'обід', dinner: 'вечеря' };
 
-        const prompt = `У мене в холодильнику є ТІЛЬКИ такі продукти: ${fridgeList}. Запропонуй ІНШУ страву на ${slotLabels[slot]} (не "${currentTitle}") для сім'ї з ${state.adults} дорослих і ${state.kids} дітей, використовуючи ТІЛЬКИ ці продукти (Zero Waste). НЕ вигадуй продукти, яких немає в списку! Можна лише базові спеції/сіль/воду/олію. Поверни ТІЛЬКИ JSON-об'єкт без зайвого тексту у форматі: {"title":"Назва страви","ingredients":[{"name":"Точна назва продукту з холодильника","baseQty":80,"unit":"г"}]}. baseQty — це порція на 1 дорослого.`;
-
-        const models = ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-2.5-flash-lite'];
-        let data = null;
-        let lastErrText = '';
+        const prompt = `У мене в холодильнику є ТІЛЬКИ такі продукти: ${fridgeList}. Запропонуй ІНШУ ПРОСТУ, ШВИДКУ домашню страву на ${slotLabels[slot]} (не "${currentTitle}") для сім'ї з ${state.adults} дорослих і ${state.kids} дітей.
+Головна мета — Zero Waste: максимально використати продукти, які є, щоб нічого не зіпсувалося.
+НЕ вигадуй продукти, яких немає в списку! Можна лише базові спеції/сіль/воду/олію.
+Обов'язково додай 3-5 коротких кроків приготування в "steps".
+Поверни ТІЛЬКИ JSON-об'єкт без зайвого тексту у форматі: {"title":"Назва страви","ingredients":[{"name":"Точна назва продукту з холодильника","baseQty":80,"unit":"г"}],"steps":["Крок 1","Крок 2","Крок 3"]}. baseQty — це порція на 1 дорослого.`;
 
         if (apiKey) {
           for (const model of models) {
@@ -1285,6 +1336,7 @@
           state.weekMenu[state.selectedDay][slot] = {
             title: meal.title,
             ingredients: meal.ingredients,
+            steps: Array.isArray(meal.steps) ? meal.steps : [],
             cooked: false
           };
           saveState();
