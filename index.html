@@ -271,7 +271,10 @@
       <div class="app-card rounded-2xl p-4 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-bold">🛒 Список покупок</h2>
-          <span id="shop-count-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">0 поз.</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="shop-voice-btn" onclick="startShopVoiceAdd()" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 transition">🎤 Голосом</button>
+            <span id="shop-count-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">0 поз.</span>
+          </div>
         </div>
         <form onsubmit="addShoppingItem(event)" class="flex gap-2">
           <input id="shop-item-name" type="text" required placeholder="Що докупити (напр. Яйця, 10 шт)" class="flex-1 px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
@@ -514,9 +517,17 @@
 
       const daysBar = document.getElementById('days-bar');
       if (daysBar) {
-        daysBar.innerHTML = DAYS.map((d, i) => `
-          <button type="button" onclick="selectDay(${i})" class="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition ${state.selectedDay === i ? 'bg-emerald-500 text-white shadow-sm' : 'app-card hint-text'}">${d}</button>
-        `).join('');
+        const todayIdx = getTodayIndex();
+        const visibleDays = DAYS.map((d, i) => ({ d, i })).filter(({ i }) => i >= todayIdx);
+        daysBar.innerHTML = visibleDays.map(({ d, i }) => {
+          const isToday = i === todayIdx;
+          const isSelected = state.selectedDay === i;
+          return `
+          <button type="button" onclick="selectDay(${i})" class="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition flex items-center gap-1.5 ${isSelected ? 'bg-emerald-500 text-white shadow-sm' : 'app-card hint-text'}">
+            <span>${d}</span>
+            ${isToday ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-emerald-400'}"></span>` : ''}
+          </button>`;
+        }).join('');
       }
 
       const slotMeta = {
@@ -646,160 +657,37 @@
       renderShoppingList();
     }
 
-    function toggleShoppingItem(id) {
-      if (!Array.isArray(state.shoppingList)) return;
-      const item = state.shoppingList.find(s => s.id === id);
-      if (!item) return;
-      item.checked = !item.checked;
-      saveState();
-      renderShoppingList();
-    }
-
-    function removeShoppingItem(id) {
-      if (!Array.isArray(state.shoppingList)) return;
-      state.shoppingList = state.shoppingList.filter(s => s.id !== id);
-      saveState();
-      renderShoppingList();
-    }
-
-    function moveBoughtToFridge() {
-      if (!Array.isArray(state.shoppingList)) return;
-      const bought = state.shoppingList.filter(s => s.checked);
-      if (bought.length === 0) return;
-      bought.forEach((b, idx) => {
-        state.fridge.unshift({
-          id: 'buy_' + Date.now() + '_' + idx,
-          name: b.name,
-          qty: 1,
-          unit: 'шт',
-          pricePerUnit: 0,
-          category: 'fridge',
-          urgent: false,
-          packMeta: null
-        });
-      });
-      state.shoppingList = state.shoppingList.filter(s => !s.checked);
-      saveState();
-      renderAll();
-      showToast(`🧊 Перенесено в запаси: ${bought.length} поз.`);
-    }
-
-    function renderShoppingList() {
-      const listEl = document.getElementById('shopping-list');
-      const badgeEl = document.getElementById('shop-count-badge');
-      const moveBtn = document.getElementById('move-bought-btn');
-      if (!listEl || !badgeEl || !moveBtn) return;
-      if (!Array.isArray(state.shoppingList)) state.shoppingList = [];
-      badgeEl.textContent = `${state.shoppingList.length} поз.`;
-
-      const boughtCount = state.shoppingList.filter(s => s.checked).length;
-      moveBtn.classList.toggle('hidden', boughtCount === 0);
-
-      if (state.shoppingList.length === 0) {
-        listEl.innerHTML = `<p class="text-[11px] hint-text text-center py-2">Список покупок порожній.</p>`;
+    function startShopVoiceAdd() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showToast('Натисни мікрофон на клавіатурі');
         return;
       }
-
-      listEl.innerHTML = state.shoppingList.map(item => `
-        <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-slate-500/10">
-          <button type="button" onclick="toggleShoppingItem('${item.id}')" class="flex items-center gap-2 min-w-0 flex-1 text-left">
-            <span class="w-4 h-4 rounded border flex items-center justify-center text-[10px] shrink-0 ${item.checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-500/40'}">${item.checked ? '✓' : ''}</span>
-            <span class="text-xs truncate ${item.checked ? 'line-through hint-text' : ''}">${item.name}</span>
-          </button>
-          <button type="button" onclick="removeShoppingItem('${item.id}')" class="text-xs text-rose-400 font-bold px-1.5">✕</button>
-        </div>
-      `).join('');
-    }
-
-    // КАМЕРА: ХОЛОДИЛЬНИК, ЧЕК, ЦІННИК
-    function openFridgeCamera() {
-      document.getElementById('fridge-camera-input').click();
-    }
-
-    function handleFridgePhoto(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        lastFridgeDataUrl = e.target.result;
-        document.getElementById('fridge-preview-img').src = e.target.result;
-        document.getElementById('fridge-preview-card').classList.remove('hidden');
-        event.target.value = '';
-        showToast('Фото холодильника готове!');
+      const btn = document.getElementById('shop-voice-btn');
+      const rec = new SpeechRec();
+      rec.lang = 'uk-UA';
+      rec.interimResults = false;
+      if (btn) btn.textContent = '🎙️ Слухаю...';
+      rec.onresult = (event) => {
+        const spoken = String(event.results?.[0]?.[0]?.transcript || '').trim();
+        if (!spoken) return;
+        if (!Array.isArray(state.shoppingList)) state.shoppingList = [];
+        spoken.split(/,| та | і /i).map(s => s.trim()).filter(Boolean).forEach((part, idx) => {
+          state.shoppingList.unshift({ id: 'sh_v_' + Date.now() + '_' + idx, name: part, checked: false });
+        });
+        saveState();
+        renderShoppingList();
+        showToast('🎤 Додано в список покупок');
       };
-      reader.readAsDataURL(file);
-    }
-
-    function cancelFridgePreview() {
-      document.getElementById('fridge-preview-card').classList.add('hidden');
-      document.getElementById('fridge-preview-img').src = '';
-      lastFridgeDataUrl = '';
-    }
-
-    function openReceiptCamera() {
-      document.getElementById('receipt-camera-input').click();
-    }
-
-    function handleReceiptPhoto(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        lastReceiptDataUrl = e.target.result;
-        const img = document.getElementById('receipt-preview-img');
-        const card = document.getElementById('receipt-preview-card');
-        img.src = e.target.result;
-        card.classList.remove('hidden');
-        switchTab('shop');
-        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        event.target.value = '';
-        showToast('Фото чеку готове!');
+      rec.onerror = () => showToast('Не вдалося розпізнати голос');
+      rec.onend = () => {
+        if (btn) btn.textContent = '🎤 Голосом';
       };
-      reader.readAsDataURL(file);
-    }
-
-    function cancelReceiptPreview() {
-      document.getElementById('receipt-preview-card').classList.add('hidden');
-      document.getElementById('receipt-preview-img').src = '';
-      lastReceiptDataUrl = '';
-    }
-
-    function openTagCamera() {
-      document.getElementById('tag-camera-input').click();
-    }
-
-    function handleTagPhoto(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const img = document.getElementById('tag-preview-img');
-        img.src = e.target.result;
-        img.classList.remove('hidden');
-        document.getElementById('tag-form').classList.remove('hidden');
-        switchTab('fridge');
-        event.target.value = '';
-        showToast('Фото цінника готове!');
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function setTagMode(mode) {
-      tagMode = mode;
-      const wBtn = document.getElementById('tag-mode-weight');
-      const pBtn = document.getElementById('tag-mode-pcs');
-      const packsRow = document.getElementById('tag-packs-row');
-      const amtInput = document.getElementById('tag-amount');
-      if (mode === 'weight') {
-        wBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white';
-        pBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-slate-500/15 hint-text';
-        packsRow.classList.add('hidden');
-        amtInput.placeholder = 'Вага, кг (напр. 0.853)';
-      } else {
-        pBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white';
-        wBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-slate-500/15 hint-text';
-        packsRow.classList.remove('hidden');
-        amtInput.placeholder = 'Кількість, шт (напр. 2)';
+      try {
+        rec.start();
+      } catch (e) {
+        if (btn) btn.textContent = '🎤 Голосом';
+        showToast('Мікрофон недоступний');
       }
     }
 
@@ -1642,9 +1530,14 @@
       showToast('⏳ ШІ розпізнає сказані продукти...');
 
       try {
-        const prompt = `Користувач продиктував голосом продукти для холодильника: "${spokenText}".
+        const prompt = `Користувач продиктував голосом продукти для запасів: "${spokenText}".
 Розпізнай усі продукти. Якщо вказано кілька однакових упаковок (напр. "три маскарпоне по 250 грам" або "2 пачки масла по 200 г"), помнож кількість на вагу упаковки (qty = 750) і додай "packs":3,"packSize":250.
-Поверни ТІЛЬКИ JSON-масив без зайвого тексту у форматі: [{"name":"Назва українською","qty":750,"unit":"г","pricePerUnit":0,"packs":3,"packSize":250}].
+Визнач категорію "category":
+- "pantry" — сухі крупи, макарони, пластівці, борошно, цукор, спеції, комора;
+- "canned" — консерви, кукурудза, оливки, тушкованка, закрутки;
+- "fridge" — молочне, м'ясо, яйця, овочі/фрукти, соуси, масло, холодильник.
+Якщо сказано "відкрито", "з'їсти першим", "скоро зіпсується", "терміново" — постав "urgent": true, інакше false.
+Поверни ТІЛЬКИ JSON-масив без зайвого тексту у форматі: [{"name":"Назва українською","qty":750,"unit":"г","pricePerUnit":0,"packs":3,"packSize":250,"category":"fridge","urgent":false}].
 Використовуй одиниці "г", "шт" або "мл". Якщо вказано "кіло" чи "кг" — переведи в "г". Якщо "літр" — у "мл".`;
 
         const models = ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-2.5-flash-lite'];
@@ -1715,6 +1608,8 @@
             ? packs * packSize
             : Math.max(1, Math.round(Number(raw?.qty) || 1));
           const pricePerUnit = Number(raw?.pricePerUnit) || 0;
+          const category = ['fridge', 'pantry', 'canned'].includes(raw?.category) ? raw.category : 'fridge';
+          const urgent = Boolean(raw?.urgent);
           if (!name) return;
 
           const packMeta = packs > 0 && packSize > 0 ? { packs, packSize, unit } : null;
@@ -1722,6 +1617,8 @@
           if (existing) {
             existing.qty += qty;
             if (pricePerUnit > 0) existing.pricePerUnit = pricePerUnit;
+            existing.category = category;
+            if (urgent) existing.urgent = true;
             if (packMeta) {
               existing.packMeta = {
                 packs: (existing.packMeta?.packs || 0) + packMeta.packs,
@@ -1730,7 +1627,7 @@
               };
             }
           } else {
-            state.fridge.unshift({ id: 'voice_' + Date.now() + '_' + addedCount, name, qty, unit, pricePerUnit, packMeta });
+            state.fridge.unshift({ id: 'voice_' + Date.now() + '_' + addedCount, name, qty, unit, pricePerUnit, category, urgent, packMeta });
           }
           addedCount++;
         });
@@ -1756,6 +1653,10 @@
       if (window.Telegram && window.Telegram.WebApp) {
         window.Telegram.WebApp.ready();
         window.Telegram.WebApp.expand();
+      }
+      const todayIdx = getTodayIndex();
+      if (typeof state.selectedDay !== 'number' || state.selectedDay < todayIdx) {
+        state.selectedDay = todayIdx;
       }
       const aiModal = document.getElementById('ai-modal');
       if (aiModal) {
