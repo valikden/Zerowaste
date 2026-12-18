@@ -102,6 +102,19 @@
       <!-- Перемикач днів тижня -->
       <div id="days-bar" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
 
+      <!-- Перемикачі прийомів їжі (Сніданок / Обід / Вечеря) -->
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" id="toggle-breakfast" onclick="toggleMealSlot('breakfast')" class="py-2 px-2 rounded-xl text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 transition">
+          ☀️ Сніданок ✓
+        </button>
+        <button type="button" id="toggle-lunch" onclick="toggleMealSlot('lunch')" class="py-2 px-2 rounded-xl text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 transition">
+          🍲 Обід ✓
+        </button>
+        <button type="button" id="toggle-dinner" onclick="toggleMealSlot('dinner')" class="py-2 px-2 rounded-xl text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 transition">
+          🌙 Вечеря ✓
+        </button>
+      </div>
+
       <!-- Баланс Zero-Waste -->
       <div class="app-card rounded-2xl p-4 shadow-sm space-y-2">
         <div class="flex items-center justify-between">
@@ -279,28 +292,6 @@
     let tagMode = 'weight';
     let toastTimer = null;
 
-    // Різноманітні альтернативи для заміни страв
-    const MEAL_ALTERNATIVES = {
-      breakfast: [
-        { title: 'Вівсянка з йогуртом і бананом', ingredients: [{ name: 'Вівсянка', baseQty: 60, unit: 'г' }, { name: 'Грецький йогурт', baseQty: 80, unit: 'г' }] },
-        { title: 'Яєчня з тостами та маслом', ingredients: [{ name: 'Яйця', baseQty: 2, unit: 'шт' }, { name: 'Масло', baseQty: 15, unit: 'г' }] },
-        { title: 'Сирники з йогуртом', ingredients: [{ name: 'Сир кисломолочний', baseQty: 120, unit: 'г' }, { name: 'Яйця', baseQty: 1, unit: 'шт' }] },
-        { title: 'Млинці з маскарпоне', ingredients: [{ name: 'Борошно', baseQty: 80, unit: 'г' }, { name: 'Маскарпоне', baseQty: 50, unit: 'г' }] }
-      ],
-      lunch: [
-        { title: 'Курячий суп із картоплею', ingredients: [{ name: 'Філе куряче', baseQty: 120, unit: 'г' }, { name: 'Картопля', baseQty: 180, unit: 'г' }] },
-        { title: 'Овочеве рагу з куркою', ingredients: [{ name: 'Філе куряче', baseQty: 150, unit: 'г' }, { name: 'Перець', baseQty: 100, unit: 'г' }] },
-        { title: 'Гречка з філе у вершковому соусі', ingredients: [{ name: 'Гречка', baseQty: 80, unit: 'г' }, { name: 'Філе куряче', baseQty: 140, unit: 'г' }] },
-        { title: 'Паста з маскарпоне і зеленню', ingredients: [{ name: 'Макарони', baseQty: 100, unit: 'г' }, { name: 'Маскарпоне', baseQty: 60, unit: 'г' }] }
-      ],
-      dinner: [
-        { title: 'Запечена картопля з маслом', ingredients: [{ name: 'Картопля', baseQty: 200, unit: 'г' }, { name: 'Масло', baseQty: 20, unit: 'г' }] },
-        { title: 'Салат із яйцем і грецьким йогуртом', ingredients: [{ name: 'Яйця', baseQty: 2, unit: 'шт' }, { name: 'Грецький йогурт', baseQty: 60, unit: 'г' }] },
-        { title: 'Деруни зі сметаною/йогуртом', ingredients: [{ name: 'Картопля', baseQty: 220, unit: 'г' }, { name: 'Грецький йогурт', baseQty: 50, unit: 'г' }] },
-        { title: 'Тушковане філе з овочами', ingredients: [{ name: 'Філе куряче', baseQty: 130, unit: 'г' }, { name: 'Картопля', baseQty: 120, unit: 'г' }] }
-      ]
-    };
-
     function getTodayIndex() {
       const d = new Date().getDay();
       return d === 0 ? 6 : d - 1;
@@ -310,9 +301,9 @@
       const menu = {};
       for (let i = 0; i < 7; i++) {
         menu[i] = {
-          breakfast: { ...MEAL_ALTERNATIVES.breakfast[i % MEAL_ALTERNATIVES.breakfast.length], cooked: false },
-          lunch: { ...MEAL_ALTERNATIVES.lunch[i % MEAL_ALTERNATIVES.lunch.length], cooked: false },
-          dinner: { ...MEAL_ALTERNATIVES.dinner[i % MEAL_ALTERNATIVES.dinner.length], cooked: false }
+          breakfast: null,
+          lunch: null,
+          dinner: null
         };
       }
       return menu;
@@ -323,6 +314,7 @@
         adults: 2,
         kids: 1,
         selectedDay: getTodayIndex(),
+        enabledSlots: { breakfast: true, lunch: true, dinner: true },
         fridge: [],
         weekMenu: createEmptyWeekMenu()
       };
@@ -334,6 +326,7 @@
         if (!raw) return getDefaultState();
         const parsed = JSON.parse(raw);
         if (!parsed.weekMenu) parsed.weekMenu = createEmptyWeekMenu();
+        if (!parsed.enabledSlots) parsed.enabledSlots = { breakfast: true, lunch: true, dinner: true };
         if (!Array.isArray(parsed.fridge)) parsed.fridge = [];
         return parsed;
       } catch (e) {
@@ -384,20 +377,21 @@
       renderMenu();
     }
 
-    function replaceMeal(slot) {
-      const current = state.weekMenu[state.selectedDay][slot];
-      const pool = MEAL_ALTERNATIVES[slot];
-      const others = pool.filter(m => m.title !== current.title);
-      const next = others[Math.floor(Math.random() * others.length)] || pool[0];
-      state.weekMenu[state.selectedDay][slot] = { ...next, cooked: false };
+    function toggleMealSlot(slot) {
+      const current = state.enabledSlots[slot];
+      const activeCount = Object.values(state.enabledSlots).filter(Boolean).length;
+      if (current && activeCount <= 1) {
+        showToast('Залиш хоча б один прийом їжі');
+        return;
+      }
+      state.enabledSlots[slot] = !current;
       saveState();
       renderMenu();
-      showToast('Страву замінено!');
     }
 
     function cookMeal(slot) {
       const meal = state.weekMenu[state.selectedDay][slot];
-      if (meal.cooked) return;
+      if (!meal || meal.cooked) return;
       const mult = getMultiplier();
       meal.ingredients.forEach(ing => {
         const needed = Math.round(ing.baseQty * mult);
@@ -431,6 +425,25 @@
         `;
       }).join('');
 
+      const slotMeta = [
+        { key: 'breakfast', label: '☀️ Сніданок' },
+        { key: 'lunch', label: '🍲 Обід' },
+        { key: 'dinner', label: '🌙 Вечеря' }
+      ];
+
+      slotMeta.forEach(meta => {
+        const btn = document.getElementById('toggle-' + meta.key);
+        if (!btn) return;
+        const enabled = state.enabledSlots[meta.key];
+        if (enabled) {
+          btn.textContent = `${meta.label} ✓`;
+          btn.className = 'py-2 px-2 rounded-xl text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 transition';
+        } else {
+          btn.textContent = meta.label;
+          btn.className = 'py-2 px-2 rounded-xl text-[11px] font-bold app-card text-slate-200 border border-slate-500/25 transition';
+        }
+      });
+
       document.getElementById('zero-waste-badge').textContent = `${state.fridge.length} прод.`;
       const balanceEl = document.getElementById('balance-list');
       if (state.fridge.length === 0) {
@@ -443,34 +456,39 @@
 
       const mult = getMultiplier();
       const dayMenu = state.weekMenu[state.selectedDay];
-      const slotMeta = [
-        { key: 'breakfast', label: '☀️ Сніданок' },
-        { key: 'lunch', label: '🍲 Обід' },
-        { key: 'dinner', label: '🌙 Вечеря' }
-      ];
 
-      document.getElementById('meals-container').innerHTML = slotMeta.map(meta => {
-        const meal = dayMenu[meta.key];
-        const ingText = meal.ingredients.map(i => `${i.name}: ${Math.round(i.baseQty * mult)} ${i.unit}`).join(' · ');
-        return `
-          <div class="app-card rounded-2xl p-4 space-y-2.5 shadow-sm ${meal.cooked ? 'opacity-60' : ''}">
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] font-bold text-emerald-400">${meta.label}</span>
-              ${meal.cooked ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400">✓ Приготовано</span>' : ''}
+      document.getElementById('meals-container').innerHTML = slotMeta
+        .filter(meta => state.enabledSlots[meta.key])
+        .map(meta => {
+          const meal = dayMenu[meta.key];
+          if (!meal) {
+            return `
+              <div class="app-card rounded-2xl p-4 space-y-1.5 shadow-sm opacity-75">
+                <span class="text-[11px] font-bold text-emerald-400">${meta.label}</span>
+                <p class="text-xs hint-text">Меню ще не згенеровано. Натисни «✨ Згенерувати меню з моїх продуктів (ШІ)» вище.</p>
+              </div>
+            `;
+          }
+          const ingText = meal.ingredients.map(i => `${i.name}: ${Math.round(i.baseQty * mult)} ${i.unit}`).join(' · ');
+          return `
+            <div class="app-card rounded-2xl p-4 space-y-2.5 shadow-sm ${meal.cooked ? 'opacity-60' : ''}">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold text-emerald-400">${meta.label}</span>
+                ${meal.cooked ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400">✓ Приготовано</span>' : ''}
+              </div>
+              <h3 class="text-sm font-bold">${meal.title}</h3>
+              <p class="text-[11px] hint-text">${ingText}</p>
+              <div class="flex gap-2 pt-1">
+                <button type="button" onclick="toggleMealSlot('${meta.key}')" class="px-3 py-2 rounded-xl bg-slate-500/15 hover:bg-slate-500/25 text-xs font-semibold transition">
+                  ✕ Приховати
+                </button>
+                <button type="button" onclick="cookMeal('${meta.key}')" ${meal.cooked ? 'disabled' : ''} class="flex-1 py-2 rounded-xl ${meal.cooked ? 'bg-slate-500/20 hint-text' : 'bg-emerald-500 hover:bg-emerald-600 text-white'} text-xs font-bold transition">
+                  ${meal.cooked ? 'Готово' : '✓ Приготував'}
+                </button>
+              </div>
             </div>
-            <h3 class="text-sm font-bold">${meal.title}</h3>
-            <p class="text-[11px] hint-text">${ingText}</p>
-            <div class="flex gap-2 pt-1">
-              <button type="button" onclick="replaceMeal('${meta.key}')" class="flex-1 py-2 rounded-xl bg-slate-500/15 hover:bg-slate-500/25 text-xs font-semibold transition">
-                🔄 Замінити
-              </button>
-              <button type="button" onclick="cookMeal('${meta.key}')" ${meal.cooked ? 'disabled' : ''} class="flex-1 py-2 rounded-xl ${meal.cooked ? 'bg-slate-500/20 hint-text' : 'bg-emerald-500 hover:bg-emerald-600 text-white'} text-xs font-bold transition">
-                ${meal.cooked ? 'Готово' : '✓ Приготував'}
-              </button>
-            </div>
-          </div>
-        `;
-      }).join('');
+          `;
+        }).join('');
     }
 
     function toggleAddFridgeForm() {
@@ -837,7 +855,12 @@
       try {
         const fridgeList = state.fridge.map(f => `${f.name} (${f.qty} ${f.unit})`).join(', ');
         const dayName = DAYS[state.selectedDay];
-        const prompt = `У мене в холодильнику є такі продукти: ${fridgeList}. Склади реальне, смачне меню (сніданок, обід, вечеря) на день (${dayName}) для сім'ї з ${state.adults} дорослих і ${state.kids} дітей, МАКСИМАЛЬНО використовуючи ці продукти (Zero Waste). Можеш додавати лише базові спеції/сіль/воду/олію. Поверни ТІЛЬКИ JSON-об'єкт без зайвого тексту у такому форматі: {"breakfast":{"title":"Назва страви","ingredients":[{"name":"Точна назва продукту з холодильника","baseQty":80,"unit":"г"}]},"lunch":{"title":"...","ingredients":[...]},"dinner":{"title":"...","ingredients":[...]}}. baseQty — це порція на 1 дорослого.`;
+        const activeSlots = ['breakfast', 'lunch', 'dinner'].filter(s => state.enabledSlots[s]);
+        const slotLabels = { breakfast: 'сніданок', lunch: 'обід', dinner: 'вечеря' };
+        const slotsText = activeSlots.map(s => slotLabels[s]).join(', ');
+        const formatExample = activeSlots.map(s => `"${s}":{"title":"Назва страви","ingredients":[{"name":"Точна назва продукту з холодильника","baseQty":80,"unit":"г"}]}`).join(',');
+
+        const prompt = `У мене в холодильнику є ТІЛЬКИ такі продукти: ${fridgeList}. Склади реальне, смачне меню (${slotsText}) на день (${dayName}) для сім'ї з ${state.adults} дорослих і ${state.kids} дітей, використовуючи ТІЛЬКИ ці продукти (Zero Waste). НЕ вигадуй продукти, яких немає в списку! Можна лише базові спеції/сіль/воду/олію. Поверни ТІЛЬКИ JSON-об'єкт без зайвого тексту у такому форматі: {${formatExample}}. baseQty — це порція на 1 дорослого.`;
 
         const models = ['gemini-3.8-flash', 'gemini-2.5-flash'];
         let data = null;
@@ -870,7 +893,7 @@
         rawText = rawText.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
         const plan = JSON.parse(rawText);
 
-        ['breakfast', 'lunch', 'dinner'].forEach(slot => {
+        activeSlots.forEach(slot => {
           if (plan[slot] && plan[slot].title && Array.isArray(plan[slot].ingredients)) {
             state.weekMenu[state.selectedDay][slot] = {
               title: plan[slot].title,
