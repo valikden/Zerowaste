@@ -1086,8 +1086,14 @@
         const slotLabels = { breakfast: 'сніданок', lunch: 'обід', dinner: 'вечеря' };
         const slotsText = activeSlots.map(s => slotLabels[s]).join(', ');
         const formatExample = activeSlots.map(s => `"${s}":{"title":"Назва страви","ingredients":[{"name":"Точна назва продукту з холодильника","baseQty":80,"unit":"г"}]}`).join(',');
+        const mult = getMultiplier();
 
-        const prompt = `У мене в холодильнику є ТІЛЬКИ такі продукти: ${fridgeList}. Склади реальне, смачне меню (${slotsText}) на день (${dayName}) для сім'ї з ${state.adults} дорослих і ${state.kids} дітей, використовуючи ТІЛЬКИ ці продукти (Zero Waste). НЕ вигадуй продукти, яких немає в списку! Можна лише базові спеції/сіль/воду/олію. Поверни ТІЛЬКИ JSON-об'єкт без зайвого тексту у такому форматі: {${formatExample}}. baseQty — це порція на 1 дорослого.`;
+        const prompt = `У мене в холодильнику є ТІЛЬКИ такі продукти: ${fridgeList}. Склади реальне, смачне меню (${slotsText}) на день (${dayName}) для сім'ї з ${state.adults} дорослих і ${state.kids} дітей (коефіцієнт порцій mult = ${mult}), використовуючи ТІЛЬКИ ці продукти (Zero Waste).
+ВАЖЛИВО:
+1) НЕ вигадуй продукти, яких немає в списку! Можна лише базові спеції/сіль/воду/олію.
+2) baseQty — це порція на 1 дорослого. Додаток помножить її на ${mult}.
+3) СУМА (baseQty * ${mult}) по ВСІХ прийомах їжі за день для кожного продукту НЕ ПОВИННА перевищувати його наявну кількість у холодильнику! Якщо продукту мало — використовуй його тільки в 1 страві, а не в усіх.
+Поверни ТІЛЬКИ JSON-об'єкт без зайвого тексту у такому форматі: {${formatExample}}.`;
 
         const models = ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-2.5-flash-lite'];
         let data = null;
@@ -1136,13 +1142,46 @@
           return;
         }
 
+        if (!plan || typeof plan !== 'object') {
+          showToast('Не вдалося розібрати меню');
+          return;
+        }
+
+        const remainingMap = {};
+        state.fridge.forEach(f => {
+          remainingMap[f.name.toLowerCase()] = f.qty;
+        });
+
         activeSlots.forEach(slot => {
           if (plan[slot] && plan[slot].title && Array.isArray(plan[slot].ingredients)) {
-            state.weekMenu[state.selectedDay][slot] = {
-              title: plan[slot].title,
-              ingredients: plan[slot].ingredients,
-              cooked: false
-            };
+            const clampedIngredients = [];
+            plan[slot].ingredients.forEach(ing => {
+              const name = String(ing?.name || '').trim();
+              const rawBase = Number(ing?.baseQty) || 0;
+              const unit = ing?.unit || 'г';
+              if (!name || rawBase <= 0) return;
+
+              const key = Object.keys(remainingMap).find(k => k.includes(name.toLowerCase()) || name.toLowerCase().includes(k));
+              if (key !== undefined) {
+                const avail = remainingMap[key];
+                if (avail <= 0) return;
+                const needed = Math.round(rawBase * mult);
+                const actualTotal = Math.min(needed, avail);
+                remainingMap[key] = Math.max(0, avail - actualTotal);
+                const safeBase = Math.max(1, Math.round(actualTotal / mult));
+                clampedIngredients.push({ name, baseQty: safeBase, unit });
+              } else {
+                clampedIngredients.push({ name, baseQty: Math.max(1, Math.round(rawBase)), unit });
+              }
+            });
+
+            if (clampedIngredients.length > 0) {
+              state.weekMenu[state.selectedDay][slot] = {
+                title: plan[slot].title,
+                ingredients: clampedIngredients,
+                cooked: false
+              };
+            }
           }
         });
 
