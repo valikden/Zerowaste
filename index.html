@@ -176,6 +176,11 @@
           </select>
           <input id="fridge-price" type="number" step="0.01" min="0" placeholder="zł / кг" class="px-3 py-2.5 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
         </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="fridge-packs" type="number" step="1" min="1" placeholder="Упаковок (напр. 3)" class="px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
+          <input id="fridge-pack-size" type="number" step="1" min="1" placeholder="Вага 1 уп. (напр. 250)" class="px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
+        </div>
+        <p class="text-[10px] hint-text">Якщо заповниш «Упаковок» і «Вага 1 уп.», додасться одразу загальна вага (напр. 3 × 250 г = 750 г).</p>
         <div class="flex gap-2">
           <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-white text-xs font-bold">Зберегти</button>
           <button type="button" onclick="toggleAddFridgeForm()" class="px-4 py-2.5 rounded-xl bg-slate-500/15 text-xs font-semibold">Скасувати</button>
@@ -237,6 +242,13 @@
           <input id="tag-amount" type="number" step="0.001" min="0.01" required placeholder="Вага, кг (напр. 0.853)" class="px-3 py-2.5 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
           <input id="tag-price" type="number" step="0.01" min="0" placeholder="Ціна, zł" class="px-3 py-2.5 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
         </div>
+        <div id="tag-packs-row" class="hidden grid grid-cols-2 gap-2">
+          <input id="tag-pack-size" type="number" step="1" min="1" placeholder="Вага 1 шт (г/мл, напр. 200)" class="px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
+          <select id="tag-pack-unit" class="px-2 py-2 rounded-xl bg-slate-800 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500">
+            <option value="г">г в 1 шт</option>
+            <option value="мл">мл в 1 шт</option>
+          </select>
+        </div>
         <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 text-white text-xs font-bold">＋ Додати в холодильник</button>
       </form>
     </section>
@@ -244,7 +256,7 @@
   </main>
 
   <!-- НИЖНЯ ПАНЕЛЬ НАВІГАЦІЇ -->
-  <nav class="fixed bottom-0 inset-x-0 z-40 backdrop-blur-md bg-slate-900/90 border-t border-slate-500/15 px-3 py-2">
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-slate-900 border-t border-slate-500/15 px-3 py-2" style="touch-action: manipulation;">
     <div class="max-w-md mx-auto grid grid-cols-3 gap-1.5 text-[11px] font-bold">
       <button type="button" id="nav-menu" onclick="switchTab('menu')" class="flex flex-col items-center justify-center py-2 rounded-xl bg-emerald-500/15 text-emerald-400 transition">
         <span>🍽️</span>
@@ -314,7 +326,7 @@
   </div>
 
   <!-- СПЛИВАЮЧЕ ПОВІДОМЛЕННЯ (TOAST) -->
-  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-white text-xs font-bold shadow-lg whitespace-nowrap"></div>
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-white text-xs font-bold shadow-lg whitespace-nowrap pointer-events-none"></div>
 
   <script>
     const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
@@ -556,23 +568,42 @@
     function addFridgeItem(e) {
       e.preventDefault();
       const name = document.getElementById('fridge-name').value.trim();
-      const qty = Math.max(1, Math.round(Number(document.getElementById('fridge-qty').value) || 1));
+      const rawQty = Math.max(1, Math.round(Number(document.getElementById('fridge-qty').value) || 1));
       const unit = document.getElementById('fridge-unit').value;
       const price = Number(document.getElementById('fridge-price').value) || 0;
+      const packs = Math.max(0, Math.round(Number(document.getElementById('fridge-packs').value) || 0));
+      const packSize = Math.max(0, Math.round(Number(document.getElementById('fridge-pack-size').value) || 0));
       if (!name) return;
+
+      let finalQty = rawQty;
+      let finalUnit = unit;
+      let packMeta = null;
+
+      if (packs > 0 && packSize > 0) {
+        finalQty = packs * packSize;
+        finalUnit = unit === 'шт' ? 'г' : unit;
+        packMeta = { packs, packSize, unit: finalUnit };
+      }
 
       const existing = state.fridge.find(f => f.name.toLowerCase() === name.toLowerCase());
       if (existing) {
-        existing.qty += qty;
+        existing.qty += finalQty;
         if (price > 0) existing.pricePerUnit = price;
+        if (packMeta) {
+          existing.packMeta = {
+            packs: (existing.packMeta?.packs || 0) + packMeta.packs,
+            packSize: packMeta.packSize,
+            unit: packMeta.unit
+          };
+        }
       } else {
-        state.fridge.unshift({ id: 'm_' + Date.now(), name, qty, unit, pricePerUnit: price });
+        state.fridge.unshift({ id: 'm_' + Date.now(), name, qty: finalQty, unit: finalUnit, pricePerUnit: price, packMeta });
       }
       saveState();
       renderAll();
       e.target.reset();
       toggleAddFridgeForm();
-      showToast(`Додано: ${name}`);
+      showToast(packMeta ? `Додано: ${name} (${packMeta.packs}×${packMeta.packSize} ${packMeta.unit})` : `Додано: ${name}`);
     }
 
     function updateFridgeQty(id, delta) {
@@ -605,7 +636,11 @@
         <div class="app-card rounded-2xl p-3.5 flex items-center justify-between gap-2 shadow-sm">
           <div class="min-w-0">
             <h4 class="text-xs font-bold truncate">${item.name}</h4>
-            <p class="text-[10px] hint-text">${item.pricePerUnit > 0 ? item.pricePerUnit.toFixed(2) + ' zł' : 'без ціни'}</p>
+            <p class="text-[10px] hint-text">${
+              item.packMeta && item.packMeta.packs > 0
+                ? `${item.packMeta.packs} × ${item.packMeta.packSize} ${item.packMeta.unit} · `
+                : ''
+            }${item.pricePerUnit > 0 ? item.pricePerUnit.toFixed(2) + ' zł' : 'без ціни'}</p>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" onclick="updateFridgeQty('${item.id}', -1)" class="w-7 h-7 rounded-lg bg-slate-500/20 text-xs font-bold">−</button>
@@ -693,16 +728,19 @@
       const wBtn = document.getElementById('tag-mode-weight');
       const pBtn = document.getElementById('tag-mode-pcs');
       const amtInput = document.getElementById('tag-amount');
+      const packsRow = document.getElementById('tag-packs-row');
       if (mode === 'weight') {
         wBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white';
         pBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-slate-500/15 hint-text';
         amtInput.placeholder = 'Вага, кг (напр. 0.853)';
         amtInput.step = '0.001';
+        packsRow.classList.add('hidden');
       } else {
         pBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white';
         wBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-slate-500/15 hint-text';
-        amtInput.placeholder = 'Кількість, шт';
+        amtInput.placeholder = 'Кількість, шт (напр. 3)';
         amtInput.step = '1';
+        packsRow.classList.remove('hidden');
       }
     }
 
@@ -717,17 +755,34 @@
       const name = document.getElementById('tag-name').value.trim();
       const amount = Number(document.getElementById('tag-amount').value) || 0;
       const price = Number(document.getElementById('tag-price').value) || 0;
+      const packSize = Math.max(0, Math.round(Number(document.getElementById('tag-pack-size').value) || 0));
+      const packUnit = document.getElementById('tag-pack-unit').value || 'г';
       if (!name || amount <= 0) return;
 
-      const qty = tagMode === 'weight' ? Math.round(amount * 1000) : Math.round(amount);
-      const unit = tagMode === 'weight' ? 'г' : 'шт';
+      let qty = tagMode === 'weight' ? Math.round(amount * 1000) : Math.round(amount);
+      let unit = tagMode === 'weight' ? 'г' : 'шт';
+      let packMeta = null;
+
+      if (tagMode === 'pcs' && packSize > 0) {
+        const packs = Math.round(amount);
+        qty = packs * packSize;
+        unit = packUnit;
+        packMeta = { packs, packSize, unit: packUnit };
+      }
 
       const existing = state.fridge.find(f => f.name.toLowerCase() === name.toLowerCase());
       if (existing) {
         existing.qty += qty;
         if (price > 0) existing.pricePerUnit = price;
+        if (packMeta) {
+          existing.packMeta = {
+            packs: (existing.packMeta?.packs || 0) + packMeta.packs,
+            packSize: packMeta.packSize,
+            unit: packMeta.unit
+          };
+        }
       } else {
-        state.fridge.unshift({ id: 'tag_' + Date.now(), name, qty, unit, pricePerUnit: price });
+        state.fridge.unshift({ id: 'tag_' + Date.now(), name, qty, unit, pricePerUnit: price, packMeta });
       }
       saveState();
       renderAll();
@@ -1265,8 +1320,8 @@
         }
 
         const prompt = kind === 'receipt'
-          ? 'Розпізнай продукти з цього чеку (paragon). Поверни ТІЛЬКИ JSON-масив без зайвого тексту у форматі: [{"name":"Назва українською","qty":500,"unit":"г","pricePerUnit":0}]. Для ваги в кг переведи у грами ("г"), для штук — "шт", для рідин — "мл". Якщо ціна невідома, став 0.'
-          : 'Розпізнай продукти на фото холодильника. Поверни ТІЛЬКИ JSON-масив без зайвого тексту у форматі: [{"name":"Назва українською","qty":300,"unit":"г","pricePerUnit":0}]. Використовуй одиниці "г", "шт" або "мл".';
+          ? 'Розпізнай продукти з цього чеку (paragon). Якщо в чеку є кілька однакових упаковок (напр. 3x Mascarpone 250g), помнож кількість на вагу упаковки (3 * 250 = 750 г) і додай "packs":3,"packSize":250. Поверни ТІЛЬКИ JSON-масив без зайвого тексту у форматі: [{"name":"Назва українською","qty":750,"unit":"г","pricePerUnit":0,"packs":3,"packSize":250}]. Для ваги в кг переведи у грами ("г"), для штук — "шт", для рідин — "мл".'
+          : 'Розпізнай продукти на фото холодильника. Якщо видно кілька однакових упаковок (напр. 2 пачки масла по 200 г), вкажи загальну вагу в "qty" (400) та "packs":2,"packSize":200. Поверни ТІЛЬКИ JSON-масив без зайвого тексту у форматі: [{"name":"Назва українською","qty":400,"unit":"г","pricePerUnit":0,"packs":2,"packSize":200}]. Використовуй одиниці "г", "шт" або "мл".';
 
         const models = ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-2.5-flash-lite'];
         let data = null;
@@ -1328,17 +1383,29 @@
         let addedCount = 0;
         items.forEach(raw => {
           const name = String(raw?.name || '').trim();
-          const qty = Math.max(1, Math.round(Number(raw?.qty) || 1));
+          const packs = Math.max(0, Math.round(Number(raw?.packs) || 0));
+          const packSize = Math.max(0, Math.round(Number(raw?.packSize) || 0));
           const unit = ['г', 'шт', 'мл'].includes(raw?.unit) ? raw.unit : 'г';
+          const qty = packs > 0 && packSize > 0
+            ? packs * packSize
+            : Math.max(1, Math.round(Number(raw?.qty) || 1));
           const pricePerUnit = Number(raw?.pricePerUnit) || 0;
           if (!name) return;
 
+          const packMeta = packs > 0 && packSize > 0 ? { packs, packSize, unit } : null;
           const existing = state.fridge.find(f => f.name.toLowerCase() === name.toLowerCase());
           if (existing) {
             existing.qty += qty;
             if (pricePerUnit > 0) existing.pricePerUnit = pricePerUnit;
+            if (packMeta) {
+              existing.packMeta = {
+                packs: (existing.packMeta?.packs || 0) + packMeta.packs,
+                packSize: packMeta.packSize,
+                unit: packMeta.unit
+              };
+            }
           } else {
-            state.fridge.unshift({ id: 'ai_' + Date.now() + '_' + addedCount, name, qty, unit, pricePerUnit });
+            state.fridge.unshift({ id: 'ai_' + Date.now() + '_' + addedCount, name, qty, unit, pricePerUnit, packMeta });
           }
           addedCount++;
         });
@@ -1374,9 +1441,20 @@
         window.Telegram.WebApp.ready();
         window.Telegram.WebApp.expand();
       }
+      const aiModal = document.getElementById('ai-modal');
+      if (aiModal) {
+        aiModal.addEventListener('click', (e) => {
+          if (e.target === aiModal) closeAiSettings();
+        });
+      }
       updateAiStatusBadge();
       updateCloudStatusBadge();
-      renderAll();
+      try {
+        renderAll();
+      } catch (e) {
+        console.error('renderAll error:', e);
+        switchTab('menu');
+      }
       pullFromCloud(false);
     });
   </script>
