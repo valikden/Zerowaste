@@ -243,6 +243,24 @@
 
   </main>
 
+  <!-- НИЖНЯ ПАНЕЛЬ НАВІГАЦІЇ -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 backdrop-blur-md bg-slate-900/90 border-t border-slate-500/15 px-3 py-2">
+    <div class="max-w-md mx-auto grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+      <button type="button" id="nav-menu" onclick="switchTab('menu')" class="flex flex-col items-center justify-center py-2 rounded-xl bg-emerald-500/15 text-emerald-400 transition">
+        <span>🍽️</span>
+        <span>Меню</span>
+      </button>
+      <button type="button" id="nav-fridge" onclick="switchTab('fridge')" class="flex flex-col items-center justify-center py-2 rounded-xl hint-text transition">
+        <span>🧊</span>
+        <span>Холодильник</span>
+      </button>
+      <button type="button" id="nav-shop" onclick="switchTab('shop')" class="flex flex-col items-center justify-center py-2 rounded-xl hint-text transition">
+        <span>🛍️</span>
+        <span>Закупки</span>
+      </button>
+    </div>
+  </nav>
+
   <!-- МОДАЛЬНЕ ВІКНО НАЛАШТУВАННЯ GEMINI API KEY ТА СИНХРОНІЗАЦІЇ -->
   <div id="ai-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="app-card rounded-2xl p-5 w-full max-w-sm shadow-xl space-y-3 max-h-[90vh] overflow-y-auto">
@@ -293,6 +311,8 @@
     let tagMode = 'weight';
     let toastTimer = null;
     let cloudSyncTimer = null;
+
+    function getTodayIndex() {
       const d = new Date().getDay();
       return d === 0 ? 6 : d - 1;
     }
