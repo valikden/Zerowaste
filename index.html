@@ -284,7 +284,7 @@
 
   <script>
     const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
-    const STORAGE_KEY = 'zerowaste_kitchen_v3';
+    const STORAGE_KEY = 'zerowaste_kitchen_v4';
     const API_KEY_STORAGE = 'zerowaste_gemini_api_key';
 
     let lastReceiptDataUrl = '';
@@ -456,16 +456,31 @@
 
       const mult = getMultiplier();
       const dayMenu = state.weekMenu[state.selectedDay];
+      const activeSlots = slotMeta.filter(meta => state.enabledSlots[meta.key]);
+      const hasAnyGeneratedMeal = activeSlots.some(meta => dayMenu[meta.key]);
 
-      document.getElementById('meals-container').innerHTML = slotMeta
-        .filter(meta => state.enabledSlots[meta.key])
+      if (!hasAnyGeneratedMeal) {
+        const dayName = DAYS[state.selectedDay];
+        document.getElementById('meals-container').innerHTML = `
+          <div class="app-card rounded-2xl p-6 text-center space-y-2 shadow-sm">
+            <div class="text-3xl">📋</div>
+            <h3 class="text-sm font-bold">Меню на ${dayName} ще не згенеровано</h3>
+            <p class="text-[11px] hint-text leading-relaxed">
+              Вибери потрібні прийоми їжі зверху та натисни <strong>«✨ Згенерувати меню з моїх продуктів (ШІ)»</strong>.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      document.getElementById('meals-container').innerHTML = activeSlots
         .map(meta => {
           const meal = dayMenu[meta.key];
           if (!meal) {
             return `
               <div class="app-card rounded-2xl p-4 space-y-1.5 shadow-sm opacity-75">
                 <span class="text-[11px] font-bold text-emerald-400">${meta.label}</span>
-                <p class="text-xs hint-text">Меню ще не згенеровано. Натисни «✨ Згенерувати меню з моїх продуктів (ШІ)» вище.</p>
+                <p class="text-xs hint-text">Для цього прийому їжі страва ще не згенерована.</p>
               </div>
             `;
           }
