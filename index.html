@@ -138,15 +138,30 @@
     <!-- =================================================================== -->
     <section id="tab-fridge" class="hidden space-y-4 animate-fade">
       <!-- Кнопка фото холодильника -->
-      <div class="grid grid-cols-2 gap-2.5">
-        <button type="button" onclick="openFridgeCamera()" class="py-3 px-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold shadow-md flex items-center justify-center gap-1.5 transition">
-          <span>📷</span> Фото холодильника
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" onclick="openFridgeCamera()" class="py-3 px-2 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white text-[11px] font-bold shadow-md flex flex-col items-center justify-center gap-1 transition">
+          <span class="text-sm">📷</span>
+          <span>Фото</span>
         </button>
-        <button type="button" onclick="toggleAddFridgeForm()" class="py-3 px-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-md flex items-center justify-center gap-1.5 transition">
-          <span>＋</span> Додати вручну
+        <button type="button" id="voice-add-btn" onclick="startVoiceAdd()" class="py-3 px-2 rounded-2xl bg-violet-500 hover:bg-violet-600 text-white text-[11px] font-bold shadow-md flex flex-col items-center justify-center gap-1 transition">
+          <span class="text-sm">🎤</span>
+          <span id="voice-add-label">Голосом</span>
+        </button>
+        <button type="button" onclick="toggleAddFridgeForm()" class="py-3 px-2 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold shadow-md flex flex-col items-center justify-center gap-1 transition">
+          <span class="text-sm">＋</span>
+          <span>Вручну</span>
         </button>
       </div>
       <input id="fridge-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFridgePhoto(event)" />
+
+      <!-- Картка статусу голосового вводу -->
+      <div id="voice-status-card" class="hidden app-card rounded-2xl p-3.5 shadow-sm border-violet-500/40 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-violet-400">🎤 Слухаю... (скажи продукти)</span>
+          <button type="button" onclick="stopVoiceAdd()" class="text-[11px] font-semibold text-rose-400">✕ Стоп</button>
+        </div>
+        <p id="voice-transcript" class="text-[11px] hint-text italic">Наприклад: «три маскарпоне по 250 грам і десяток яєць»</p>
+      </div>
 
       <!-- Прев'ю фото холодильника -->
       <div id="fridge-preview-card" class="hidden app-card rounded-2xl p-4 shadow-sm space-y-3 border-sky-500/40">
@@ -340,6 +355,8 @@
     let tagMode = 'weight';
     let toastTimer = null;
     let cloudSyncTimer = null;
+    let voiceRecognition = null;
+    let isListeningVoice = false;
 
     function getTodayIndex() {
       const d = new Date().getDay();
@@ -1296,39 +1313,10 @@
       }
     }
 
-    // Стиснення фото перед відправкою в Gemini (швидше та менше шансів отримати помилку розміру)
-    function prepareImageForGemini(dataUrl, maxSide = 1280) {
-      return new Promise((resolve) => {
-        const img = new Image();
-        img.onload = function() {
-          let { width, height } = img;
-          if (width > maxSide || height > maxSide) {
-            if (width >= height) {
-              height = Math.round((height * maxSide) / width);
-              width = maxSide;
-            } else {
-              width = Math.round((width * maxSide) / height);
-              height = maxSide;
-            }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, width, height);
-          const compressed = canvas.toDataURL('image/jpeg', 0.82);
-          const base64 = compressed.split(',')[1] || '';
-          resolve({ mimeType: 'image/jpeg', base64 });
-        };
-        img.onerror = function() {
-          const match = /^data:([^;]+);base64,(.+)$/.exec(dataUrl || '');
-          resolve(match ? { mimeType: match[1], base64: match[2] } : { mimeType: 'image/jpeg', base64: '' });
-        };
-        img.src = dataUrl;
-      });
-    }
-
-    async function analyzePhotoWithAI(kind) {
+    // =========================================================================
+    // ГОЛОСОВЕ ДОДАВАННЯ ПРОДУКТІВ У ХОЛОДИЛЬНИК
+    // =========================================================================
+    function startVoiceAdd() {
       const apiKey = getAiKey();
       const orKey = getOpenRouterKey();
       if (!apiKey && !orKey) {
@@ -1337,30 +1325,105 @@
         return;
       }
 
-      const dataUrl = kind === 'receipt' ? lastReceiptDataUrl : lastFridgeDataUrl;
-      if (!dataUrl) {
-        showToast('Спочатку зроби фото');
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showToast('Голосовий ввід не підтримується у цьому браузері');
         return;
       }
 
-      const btnId = kind === 'receipt' ? 'analyze-receipt-btn' : 'analyze-fridge-btn';
-      const btn = document.getElementById(btnId);
-      const originalText = btn ? btn.textContent : '✨ Розпізнати';
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = '⏳ ШІ розпізнає...';
+      if (isListeningVoice && voiceRecognition) {
+        stopVoiceAdd();
+        return;
       }
 
-      try {
-        const image = await prepareImageForGemini(dataUrl);
-        if (!image.base64) {
-          showToast('Не вдалося прочитати фото');
-          return;
-        }
+      const statusCard = document.getElementById('voice-status-card');
+      const transcriptEl = document.getElementById('voice-transcript');
+      const btnLabel = document.getElementById('voice-add-label');
 
-        const prompt = kind === 'receipt'
-          ? 'Розпізнай продукти з цього чеку (paragon). Якщо в чеку є кілька однакових упаковок (напр. 3x Mascarpone 250g), помнож кількість на вагу упаковки (3 * 250 = 750 г) і додай "packs":3,"packSize":250. Поверни ТІЛЬКИ JSON-масив без зайвого тексту у форматі: [{"name":"Назва українською","qty":750,"unit":"г","pricePerUnit":0,"packs":3,"packSize":250}]. Для ваги в кг переведи у грами ("г"), для штук — "шт", для рідин — "мл".'
-          : 'Розпізнай продукти на фото холодильника. Якщо видно кілька однакових упаковок (напр. 2 пачки масла по 200 г), вкажи загальну вагу в "qty" (400) та "packs":2,"packSize":200. Поверни ТІЛЬКИ JSON-масив без зайвого тексту у форматі: [{"name":"Назва українською","qty":400,"unit":"г","pricePerUnit":0,"packs":2,"packSize":200}]. Використовуй одиниці "г", "шт" або "мл".';
+      voiceRecognition = new SpeechRec();
+      voiceRecognition.lang = 'uk-UA';
+      voiceRecognition.interimResults = true;
+      voiceRecognition.maxAlternatives = 1;
+
+      let finalTranscript = '';
+
+      voiceRecognition.onstart = () => {
+        isListeningVoice = true;
+        if (statusCard) statusCard.classList.remove('hidden');
+        if (transcriptEl) transcriptEl.textContent = 'Говори... (наприклад: «2 масла по 200 грам, літр молока»)';
+        if (btnLabel) btnLabel.textContent = 'Стоп';
+      };
+
+      voiceRecognition.onresult = (event) => {
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const text = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscript += text + ' ';
+          } else {
+            interim += text;
+          }
+        }
+        if (transcriptEl) {
+          transcriptEl.textContent = (finalTranscript + interim).trim() || 'Слухаю...';
+        }
+      };
+
+      voiceRecognition.onerror = (event) => {
+        isListeningVoice = false;
+        if (btnLabel) btnLabel.textContent = 'Голосом';
+        if (statusCard) statusCard.classList.add('hidden');
+        if (event.error === 'not-allowed') {
+          showToast('Дай доступ до мікрофона');
+        } else if (event.error !== 'aborted') {
+          showToast('Помилка мікрофона: ' + event.error);
+        }
+      };
+
+      voiceRecognition.onend = () => {
+        isListeningVoice = false;
+        if (btnLabel) btnLabel.textContent = 'Голосом';
+        const textToParse = finalTranscript.trim();
+        if (textToParse) {
+          if (statusCard) statusCard.classList.add('hidden');
+          parseVoiceTextWithAI(textToParse);
+        } else if (statusCard) {
+          statusCard.classList.add('hidden');
+        }
+      };
+
+      try {
+        voiceRecognition.start();
+      } catch (e) {
+        isListeningVoice = false;
+        if (btnLabel) btnLabel.textContent = 'Голосом';
+        showToast('Не вдалося запустити мікрофон');
+      }
+    }
+
+    function stopVoiceAdd() {
+      if (voiceRecognition) {
+        try {
+          voiceRecognition.stop();
+        } catch (e) {}
+      }
+      isListeningVoice = false;
+      const btnLabel = document.getElementById('voice-add-label');
+      if (btnLabel) btnLabel.textContent = 'Голосом';
+    }
+
+    async function parseVoiceTextWithAI(spokenText) {
+      const apiKey = getAiKey();
+      const orKey = getOpenRouterKey();
+      const btnLabel = document.getElementById('voice-add-label');
+      if (btnLabel) btnLabel.textContent = '⏳...';
+      showToast('⏳ ШІ розпізнає сказані продукти...');
+
+      try {
+        const prompt = `Користувач продиктував голосом продукти для холодильника: "${spokenText}".
+Розпізнай усі продукти. Якщо вказано кілька однакових упаковок (напр. "три маскарпоне по 250 грам" або "2 пачки масла по 200 г"), помнож кількість на вагу упаковки (qty = 750) і додай "packs":3,"packSize":250.
+Поверни ТІЛЬКИ JSON-масив без зайвого тексту у форматі: [{"name":"Назва українською","qty":750,"unit":"г","pricePerUnit":0,"packs":3,"packSize":250}].
+Використовуй одиниці "г", "шт" або "мл". Якщо вказано "кіло" чи "кг" — переведи в "г". Якщо "літр" — у "мл".`;
 
         const models = ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-2.5-flash-lite'];
         let data = null;
@@ -1373,12 +1436,7 @@
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                  contents: [{
-                    parts: [
-                      { text: prompt },
-                      { inline_data: { mime_type: image.mimeType, data: image.base64 } }
-                    ]
-                  }],
+                  contents: [{ parts: [{ text: prompt }] }],
                   generationConfig: { responseMimeType: 'application/json' }
                 })
               });
@@ -1402,7 +1460,7 @@
         if (data) {
           items = parseJsonFromAiText(data.candidates[0].content.parts[0].text);
         } else if (orKey) {
-          const orRes = await callOpenRouterJson(prompt, image);
+          const orRes = await callOpenRouterJson(prompt, null);
           if (orRes.ok) {
             items = orRes.data;
           } else {
@@ -1415,7 +1473,7 @@
         }
 
         if (!Array.isArray(items) || items.length === 0) {
-          showToast('ШІ не знайшов товарів на фото');
+          showToast('ШІ не знайшов продуктів у фразі');
           return;
         }
 
@@ -1444,29 +1502,19 @@
               };
             }
           } else {
-            state.fridge.unshift({ id: 'ai_' + Date.now() + '_' + addedCount, name, qty, unit, pricePerUnit, packMeta });
+            state.fridge.unshift({ id: 'voice_' + Date.now() + '_' + addedCount, name, qty, unit, pricePerUnit, packMeta });
           }
           addedCount++;
         });
 
         saveState();
         renderAll();
-
-        if (kind === 'receipt') {
-          cancelReceiptPreview();
-          switchTab('fridge');
-        } else {
-          cancelFridgePreview();
-        }
-        showToast(`✨ Додано в холодильник: ${addedCount} поз.`);
+        showToast(`🎤 Додано голосом: ${addedCount} поз.`);
       } catch (err) {
         console.error(err);
-        showToast('Помилка розпізнавання фото');
+        showToast('Помилка розпізнавання голосу');
       } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = originalText;
-        }
+        if (btnLabel) btnLabel.textContent = 'Голосом';
       }
     }
 
