@@ -690,7 +690,7 @@
     }
 
     function saveAiKey() {
-      const key = document.getElementById('gemini-api-key-input').value.trim();
+      const key = document.getElementById('gemini-api-key-input').value.replace(/\s+/g, '').trim();
       if (!key) {
         showToast('Встав API-ключ');
         return;
@@ -766,7 +766,12 @@
         }
 
         if (!data) {
-          showToast('Помилка API: ' + lastErrText.slice(0, 60));
+          const modalBody = document.querySelector('#ai-modal p');
+          if (modalBody) {
+            modalBody.innerHTML = `<span class="text-rose-400 font-bold">Помилка від Google:</span><br>${lastErrText}`;
+          }
+          openAiSettings();
+          showToast('Помилка API — деталі у вікні');
           return;
         }
 
