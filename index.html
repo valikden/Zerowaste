@@ -158,15 +158,38 @@
       <input id="fridge-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFridgePhoto(event)" />
 
       <div id="voice-status-card" class="hidden app-card rounded-2xl p-3.5 shadow-sm border-violet-500/40 space-y-2">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-bold text-violet-400">🎤 Слухаю... (скажи продукти)</span>
-          <button type="button" onclick="stopVoiceAdd()" class="text-[11px] font-semibold text-rose-400">✕ Стоп</button>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="confirmVoiceToAi()" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white transition">OK → В ШІ</button>
+            <button type="button" onclick="stopVoiceAdd()" class="text-[11px] font-semibold px-2 py-1 rounded-lg bg-rose-500/15 text-rose-400">✕ Стоп</button>
+          </div>
         </div>
         <p id="voice-transcript" class="text-[11px] hint-text italic">Наприклад: «три маскарпоне по 250 грам і десяток яєць»</p>
-        <div class="flex gap-2 pt-1">
-          <input id="voice-manual-input" type="text" placeholder="Або продиктуй клавіатурою..." class="flex-1 px-2.5 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-[11px] focus:outline-none focus:border-violet-500" />
-          <button type="button" onclick="submitManualVoiceText()" class="px-3 py-2 rounded-xl bg-violet-500 text-white text-[11px] font-bold">OK</button>
+      </div>
+
+      <!-- ШІ-ІНВЕНТАРИЗАЦІЯ З ПЕРЕПИТУВАННЯМ -->
+      <div id="ai-inventory-card" class="app-card rounded-2xl p-4 shadow-sm space-y-3 border-indigo-500/30">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-xs font-bold">🤖 ШІ-інвентаризація (точність ~5–10 г)</h3>
+            <p class="text-[10px] hint-text">ШІ розбере продукти, перепитає вагу/упаковки і запише в амбар</p>
+          </div>
+          <button type="button" onclick="clearAiInventoryChat()" class="text-[10px] font-semibold hint-text px-2 py-1 rounded-lg bg-slate-500/15">Очистити</button>
         </div>
+
+        <div id="ai-inv-messages" class="space-y-2 max-h-52 overflow-y-auto text-[11px]">
+          <div class="px-3 py-2 rounded-xl bg-indigo-500/10 text-slate-200">
+            Напиши або продиктуй, що в тебе реально є вдома (напр. «пів пачки рису, два шматки філе, трохи вершків»). Я уточню грами і запишу.
+          </div>
+        </div>
+
+        <div id="ai-inv-drafts" class="hidden space-y-1.5"></div>
+
+        <form onsubmit="sendAiInventoryMessage(event)" class="flex gap-2">
+          <input id="ai-inv-input" type="text" required placeholder="Напр. сметана 18%, десь пів банки..." class="flex-1 px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-indigo-500" />
+          <button type="submit" id="ai-inv-send-btn" class="px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold shrink-0">→</button>
+        </form>
       </div>
 
       <form id="tag-form" onsubmit="addFromTag(event)" class="hidden app-card rounded-2xl p-4 shadow-sm space-y-3 border-emerald-500/40">
@@ -200,7 +223,10 @@
           <button type="button" onclick="cancelFridgePreview()" class="text-xs font-semibold text-rose-400">✕ Закрити</button>
         </div>
         <img id="fridge-preview-img" src="" alt="Фото амбару" class="w-full max-h-56 object-contain rounded-xl bg-slate-900/50" />
-        <button type="button" onclick="cancelFridgePreview()" class="w-full py-2 rounded-xl bg-slate-500/20 text-xs font-bold">Закрити прев'ю</button>
+        <div class="flex gap-2">
+          <button type="button" id="analyze-fridge-photo-btn" onclick="analyzeFridgePhotoWithAI()" class="flex-1 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold transition">🤖 Розпізнати фото (ШІ)</button>
+          <button type="button" onclick="cancelFridgePreview()" class="px-3 py-2.5 rounded-xl bg-slate-500/20 text-xs font-bold">Закрити</button>
+        </div>
       </div>
 
       <form id="add-fridge-form" onsubmit="addFridgeItem(event)" class="hidden app-card rounded-2xl p-4 shadow-sm space-y-3 border-emerald-500/40">
@@ -253,30 +279,6 @@
       </div>
 
       <div id="fridge-list" class="space-y-2"></div>
-
-      <!-- ШІ-ІНВЕНТАРИЗАЦІЯ З ПЕРЕПИТУВАННЯМ -->
-      <div class="app-card rounded-2xl p-4 shadow-sm space-y-3 border-indigo-500/30">
-        <div class="flex items-center justify-between">
-          <div>
-            <h3 class="text-xs font-bold">🤖 ШІ-інвентаризація (точність ~5–10 г)</h3>
-            <p class="text-[10px] hint-text">ШІ розбере продукти, перепитає вагу/упаковки і запише в амбар</p>
-          </div>
-          <button type="button" onclick="clearAiInventoryChat()" class="text-[10px] font-semibold hint-text px-2 py-1 rounded-lg bg-slate-500/15">Очистити</button>
-        </div>
-
-        <div id="ai-inv-messages" class="space-y-2 max-h-52 overflow-y-auto text-[11px]">
-          <div class="px-3 py-2 rounded-xl bg-indigo-500/10 text-slate-200">
-            Напиши або продиктуй, що в тебе реально є вдома (напр. «пів пачки рису, два шматки філе, трохи вершків»). Я уточню грами і запишу.
-          </div>
-        </div>
-
-        <div id="ai-inv-drafts" class="hidden space-y-1.5"></div>
-
-        <form onsubmit="sendAiInventoryMessage(event)" class="flex gap-2">
-          <input id="ai-inv-input" type="text" required placeholder="Напр. сметана 18%, десь пів банки..." class="flex-1 px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-indigo-500" />
-          <button type="submit" id="ai-inv-send-btn" class="px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold shrink-0">→</button>
-        </form>
-      </div>
     </section>
 
     <!-- ВКЛАДКА 3: ЗАКУПКИ -->
@@ -294,9 +296,43 @@
           <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shrink-0">＋</button>
         </form>
         <div id="shopping-list" class="space-y-1.5"></div>
+        <div id="shop-voice-status" class="hidden rounded-xl p-2.5 bg-violet-500/10 border border-violet-500/30 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold text-violet-300">🎙️ Слухаю...</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="confirmShopVoiceToAi()" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-violet-500 hover:bg-violet-600 text-white transition">OK → В ШІ</button>
+              <button type="button" onclick="stopShopVoiceAdd()" class="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-rose-500/15 text-rose-400">✕ Стоп</button>
+            </div>
+          </div>
+          <p id="shop-voice-transcript" class="text-[11px] hint-text italic">Говори, що потрібно купити...</p>
+        </div>
         <button type="button" id="move-bought-btn" onclick="moveBoughtToFridge()" class="hidden w-full py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-[11px] font-bold transition">
           🏺 Перенести куплене в амбар
         </button>
+      </div>
+
+      <!-- ШІ-ЧАТ ДЛЯ СПИСКУ ПОКУПОК -->
+      <div id="ai-shop-card" class="app-card rounded-2xl p-4 shadow-sm space-y-3 border-violet-500/30">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-xs font-bold">🤖 ШІ-помічник закупок</h3>
+            <p class="text-[10px] hint-text">Сюди потрапляють голос і пропозиції з меню — додавай лише те, що справді потрібно</p>
+          </div>
+          <button type="button" onclick="clearAiShopChat()" class="text-[10px] font-semibold hint-text px-2 py-1 rounded-lg bg-slate-500/15">Очистити</button>
+        </div>
+
+        <div id="ai-shop-messages" class="space-y-2 max-h-48 overflow-y-auto text-[11px]">
+          <div class="px-3 py-2 rounded-xl bg-violet-500/10 text-slate-200">
+            Продиктуй голосом або напиши, що треба докупити — я перевірю список і запитаю підтвердження.
+          </div>
+        </div>
+
+        <div id="ai-shop-drafts" class="hidden space-y-1.5"></div>
+
+        <form onsubmit="sendAiShopMessage(event)" class="flex gap-2">
+          <input id="ai-shop-input" type="text" required placeholder="Напр. молоко, яйця, помідори..." class="flex-1 px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-violet-500" />
+          <button type="submit" id="ai-shop-send-btn" class="px-3.5 py-2 rounded-xl bg-violet-500 hover:bg-violet-600 text-white text-xs font-bold shrink-0">→</button>
+        </form>
       </div>
 
       <div class="app-card rounded-2xl p-4 shadow-sm space-y-3">
@@ -320,7 +356,11 @@
           <button type="button" onclick="cancelReceiptPreview()" class="text-xs font-semibold text-rose-400">✕ Закрити</button>
         </div>
         <img id="receipt-preview-img" src="" alt="Фото чеку" class="w-full max-h-64 object-contain rounded-xl bg-slate-900/50" />
-        <button type="button" onclick="cancelReceiptPreview()" class="w-full py-2 rounded-xl bg-slate-500/20 text-xs font-bold">Закрити прев'ю</button>
+        <div class="flex gap-2">
+          <button type="button" id="analyze-receipt-btn" onclick="analyzeReceiptPhotoWithAI()" class="flex-1 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold transition">🤖 Розпізнати чек (ШІ)</button>
+          <button type="button" onclick="cancelReceiptPreview()" class="px-3 py-2.5 rounded-xl bg-slate-500/20 text-xs font-bold">Закрити</button>
+        </div>
+        <div id="receipt-drafts" class="hidden space-y-1.5 pt-1"></div>
       </div>
     </section>
 
@@ -415,10 +455,18 @@
     let voiceRecognition = null;
     let isListeningVoice = false;
     let voiceFinalTranscript = '';
+    let voiceLastDisplayText = '';
+    let shopVoiceRecognition = null;
+    let isListeningShopVoice = false;
+    let shopVoiceFinalTranscript = '';
+    let shopVoiceLastDisplayText = '';
     let expandedMeals = {};
     let fridgeFilter = 'all';
     let aiInventoryHistory = [];
     let aiInventoryDrafts = [];
+    let aiShopHistory = [];
+    let aiShopDrafts = [];
+    let receiptDrafts = [];
 
     function getTodayIndex() {
       const d = new Date().getDay();
@@ -818,24 +866,30 @@
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       const card = document.getElementById('voice-status-card');
       const transcriptEl = document.getElementById('voice-transcript');
-      if (card) card.classList.remove('hidden');
-      if (transcriptEl) transcriptEl.textContent = 'Наприклад: «три маскарпоне по 250 грам і десяток яєць»';
-      voiceFinalTranscript = '';
 
       if (!SpeechRec) {
-        showToast('Введи текст вручну нижче');
+        if (card) card.classList.remove('hidden');
+        showToast('Мікрофон не підтримується в цьому браузері');
         return;
       }
 
-      if (voiceRecognition) {
-        try { voiceRecognition.abort(); } catch (e) {}
-        voiceRecognition = null;
+      // Якщо вже слухає — спочатку акуратно зупиняємо, щоб не заклинювало
+      stopShopVoiceAdd();
+      if (isListeningVoice) {
+        stopVoiceAdd();
       }
+
+      voiceFinalTranscript = '';
+      voiceLastDisplayText = '';
+      if (card) card.classList.remove('hidden');
+      if (transcriptEl) transcriptEl.textContent = 'Говори... (напр. «три маскарпоне по 250 г і десяток яєць»)';
 
       const rec = new SpeechRec();
       rec.lang = 'uk-UA';
-      rec.continuous = true;
+      rec.continuous = false; // у Telegram WebApp single-shot стабільніший і не зависає на 2-му запуску
       rec.interimResults = true;
+      rec.maxAlternatives = 1;
+
       isListeningVoice = true;
       const lbl = document.getElementById('voice-add-label');
       if (lbl) lbl.textContent = 'Слухаю...';
@@ -843,38 +897,56 @@
       rec.onresult = (e) => {
         let finalChunk = '';
         let interimChunk = '';
-        for (let i = e.resultIndex; i < e.results.length; i++) {
+        for (let i = 0; i < e.results.length; i++) {
           const chunk = String(e.results[i]?.[0]?.transcript || '').trim();
           if (!chunk) continue;
           if (e.results[i].isFinal) finalChunk += (finalChunk ? ' ' : '') + chunk;
           else interimChunk += (interimChunk ? ' ' : '') + chunk;
         }
-        if (finalChunk) {
-          voiceFinalTranscript = (voiceFinalTranscript ? voiceFinalTranscript + ' ' : '') + finalChunk;
+        if (finalChunk) voiceFinalTranscript = finalChunk;
+        const displayText = (finalChunk || interimChunk || '').trim();
+        if (displayText) {
+          voiceLastDisplayText = displayText;
+          if (transcriptEl) transcriptEl.textContent = displayText;
         }
-        const displayText = (voiceFinalTranscript + (interimChunk ? ' ' + interimChunk : '')).trim();
-        if (transcriptEl && displayText) transcriptEl.textContent = displayText;
       };
 
       rec.onerror = (e) => {
-        if (e?.error === 'no-speech') return;
-        stopVoiceAdd();
+        if (e?.error === 'no-speech') {
+          if (transcriptEl && !voiceLastDisplayText) transcriptEl.textContent = 'Не почув голосу. Натисни «Голосом» ще раз.';
+          return;
+        }
+        if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
+          showToast('Дозволь доступ до мікрофона в браузері/Telegram');
+        }
+        isListeningVoice = false;
+        if (lbl) lbl.textContent = 'Голосом';
       };
 
       rec.onend = () => {
-        if (isListeningVoice) {
-          try { rec.start(); return; } catch (err) {}
+        // Не перезапускаємо нескінченно, щоб не «заморожувати» WebView після 1-го разу
+        isListeningVoice = false;
+        if (voiceRecognition === rec) voiceRecognition = null;
+        if (lbl) lbl.textContent = 'Голосом';
+        if (voiceLastDisplayText && transcriptEl) {
+          transcriptEl.textContent = voiceLastDisplayText + ' (натисни OK → В ШІ)';
         }
-        stopVoiceAdd();
       };
 
       voiceRecognition = rec;
-      try { rec.start(); } catch (e) { stopVoiceAdd(); }
+      try {
+        rec.start();
+      } catch (e) {
+        isListeningVoice = false;
+        voiceRecognition = null;
+        if (lbl) lbl.textContent = 'Голосом';
+        showToast('Не вдалося запустити мікрофон, спробуй ще раз');
+      }
     }
 
     function stopVoiceAdd() {
-      const pendingText = voiceFinalTranscript.trim();
       voiceFinalTranscript = '';
+      voiceLastDisplayText = '';
       isListeningVoice = false;
 
       if (voiceRecognition) {
@@ -883,15 +955,34 @@
         current.onresult = null;
         current.onerror = null;
         current.onend = null;
+        try { current.stop(); } catch (e) {}
         try { current.abort(); } catch (e) {}
       }
 
       document.getElementById('voice-status-card')?.classList.add('hidden');
       const lbl = document.getElementById('voice-add-label');
       if (lbl) lbl.textContent = 'Голосом';
+    }
 
-      if (pendingText) {
-        applyVoiceTextToFridge(pendingText);
+    function confirmVoiceToAi() {
+      const text = (voiceFinalTranscript || voiceLastDisplayText || '').trim();
+      stopVoiceAdd();
+      if (!text) {
+        showToast('Нічого не записано, спробуй ще раз');
+        return;
+      }
+      if (typeof getAiKey === 'function' && typeof getOpenRouterKey === 'function' && (getAiKey() || getOpenRouterKey())) {
+        showToast('🤖 Передаю голос в ШІ-інвентаризацію...');
+        sendVoiceToAiInventory(text);
+        document.getElementById('ai-inventory-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } else {
+        const inp = document.getElementById('ai-inv-input');
+        if (inp) {
+          inp.value = text;
+          inp.focus();
+        }
+        document.getElementById('ai-inventory-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        showToast('Текст перенесено в чат ШІ — підключи ключ або редагуй');
       }
     }
 
@@ -1068,23 +1159,116 @@
 
     function startShopVoiceAdd() {
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRec) return showToast('Натисни мікрофон на клавіатурі');
+      const box = document.getElementById('shop-voice-status');
+      const transcriptEl = document.getElementById('shop-voice-transcript');
       const btn = document.getElementById('shop-voice-btn');
+
+      if (!SpeechRec) return showToast('Натисни мікрофон на клавіатурі');
+
+      stopVoiceAdd();
+      if (isListeningShopVoice) {
+        stopShopVoiceAdd();
+        return;
+      }
+
+      shopVoiceFinalTranscript = '';
+      shopVoiceLastDisplayText = '';
+      if (box) box.classList.remove('hidden');
+      if (transcriptEl) transcriptEl.textContent = 'Говори, що потрібно купити...';
+
       const rec = new SpeechRec();
       rec.lang = 'uk-UA';
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+
+      isListeningShopVoice = true;
       if (btn) btn.textContent = '🎙️ Слухаю...';
+
       rec.onresult = (event) => {
-        const spoken = String(event.results?.[0]?.[0]?.transcript || '').trim();
-        if (!spoken) return;
-        spoken.split(/,| та | і /i).map(s => s.trim()).filter(Boolean).forEach((part, idx) => {
-          state.shoppingList.unshift({ id: 'sh_v_' + Date.now() + '_' + idx, name: part, checked: false });
-        });
-        saveState();
-        renderShoppingList();
-        showToast('🎤 Додано в список покупок');
+        let finalChunk = '';
+        let interimChunk = '';
+        for (let i = 0; i < event.results.length; i++) {
+          const chunk = String(event.results[i]?.[0]?.transcript || '').trim();
+          if (!chunk) continue;
+          if (event.results[i].isFinal) finalChunk += (finalChunk ? ' ' : '') + chunk;
+          else interimChunk += (interimChunk ? ' ' : '') + chunk;
+        }
+        if (finalChunk) shopVoiceFinalTranscript = finalChunk;
+        const displayText = (finalChunk || interimChunk || '').trim();
+        if (displayText) {
+          shopVoiceLastDisplayText = displayText;
+          if (transcriptEl) transcriptEl.textContent = displayText;
+        }
       };
-      rec.onend = () => { if (btn) btn.textContent = '🎤 Голосом'; };
-      try { rec.start(); } catch (e) { if (btn) btn.textContent = '🎤 Голосом'; }
+
+      rec.onerror = (e) => {
+        if (e?.error === 'no-speech') {
+          if (transcriptEl && !shopVoiceLastDisplayText) transcriptEl.textContent = 'Не почув голосу. Спробуй ще раз.';
+          return;
+        }
+        if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
+          showToast('Дозволь доступ до мікрофона');
+        }
+        isListeningShopVoice = false;
+        if (btn) btn.textContent = '🎤 Голосом';
+      };
+
+      rec.onend = () => {
+        isListeningShopVoice = false;
+        if (shopVoiceRecognition === rec) shopVoiceRecognition = null;
+        if (btn) btn.textContent = '🎤 Голосом';
+        if (shopVoiceLastDisplayText && transcriptEl) {
+          transcriptEl.textContent = shopVoiceLastDisplayText + ' (натисни OK → В ШІ)';
+        }
+      };
+
+      shopVoiceRecognition = rec;
+      try {
+        rec.start();
+      } catch (e) {
+        isListeningShopVoice = false;
+        shopVoiceRecognition = null;
+        if (btn) btn.textContent = '🎤 Голосом';
+        showToast('Не вдалося запустити мікрофон');
+      }
+    }
+
+    function stopShopVoiceAdd() {
+      shopVoiceFinalTranscript = '';
+      shopVoiceLastDisplayText = '';
+      isListeningShopVoice = false;
+
+      if (shopVoiceRecognition) {
+        const current = shopVoiceRecognition;
+        shopVoiceRecognition = null;
+        current.onresult = null;
+        current.onerror = null;
+        current.onend = null;
+        try { current.stop(); } catch (e) {}
+        try { current.abort(); } catch (e) {}
+      }
+
+      document.getElementById('shop-voice-status')?.classList.add('hidden');
+      const btn = document.getElementById('shop-voice-btn');
+      if (btn) btn.textContent = '🎤 Голосом';
+    }
+
+    function confirmShopVoiceToAi() {
+      const text = (shopVoiceFinalTranscript || shopVoiceLastDisplayText || '').trim();
+      stopShopVoiceAdd();
+      if (!text) {
+        showToast('Нічого не записано, спробуй ще раз');
+        return;
+      }
+      document.getElementById('ai-shop-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (getAiKey() || getOpenRouterKey()) {
+        sendAiShopText(text, true);
+      } else {
+        const inp = document.getElementById('ai-shop-input');
+        if (inp) { inp.value = text; inp.focus(); }
+        showToast('Текст перенесено в чат закупок');
+      }
     }
 
     // ФОТО ТА ЦІННИКИ
@@ -1107,6 +1291,97 @@
 
     function cancelFridgePreview() {
       document.getElementById('fridge-preview-card')?.classList.add('hidden');
+      lastFridgeDataUrl = '';
+    }
+
+    async function callGeminiVisionJson(prompt, dataUrl) {
+      const apiKey = getAiKey();
+      if (!apiKey || !dataUrl) return null;
+      const match = String(dataUrl).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+      if (!match) return null;
+      const mimeType = match[1];
+      const base64Data = match[2];
+      const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+      for (const model of models) {
+        try {
+          const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType, data: base64Data } }] }],
+              generationConfig: { responseMimeType: 'application/json' }
+            })
+          });
+          const json = await response.json();
+          const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (response.ok && text) return parseJsonFromAiText(text);
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    async function callOpenRouterVisionJson(prompt, dataUrl) {
+      const orKey = getOpenRouterKey();
+      if (!orKey || !dataUrl) return null;
+      try {
+        const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${orKey}` },
+          body: JSON.stringify({
+            model: 'openai/gpt-4o-mini',
+            messages: [{
+              role: 'user',
+              content: [
+                { type: 'text', text: prompt },
+                { type: 'image_url', image_url: { url: dataUrl } }
+              ]
+            }],
+            temperature: 0.2
+          })
+        });
+        const json = await res.json();
+        const text = json?.choices?.[0]?.message?.content;
+        if (res.ok && text) return parseJsonFromAiText(text);
+      } catch (e) {}
+      return null;
+    }
+
+    async function analyzeFridgePhotoWithAI() {
+      if (!lastFridgeDataUrl) return showToast('Спочатку зроби або обери фото');
+      if (!getAiKey() && !getOpenRouterKey()) {
+        openAiSettings();
+        return showToast('Спочатку підключи ШІ-ключ');
+      }
+      const btn = document.getElementById('analyze-fridge-photo-btn');
+      const orig = btn ? btn.textContent : '🤖 Розпізнати фото (ШІ)';
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Розпізнаю фото...'; }
+      try {
+        const prompt = `Ти асистент точної кухонної інвентаризації (точність ~5-10 г). Подивись на це фото продуктів / холодильника / комори.
+Завдання:
+1) Розпізнай усі реальні продукти, які чітко видно.
+2) Оціни кількість/вагу (г, мл або шт). Якщо точну вагу чи вміст упаковки не видно — КОРОТКО перепитай у "question".
+3) Розклади товари по групах (fridge, pantry, canned, fruits, vegetables, bakery, drinks).
+4) Поверни ТІЛЬКИ JSON:
+{"question":"...","items":[{"name":"...","qty":250,"unit":"г","category":"fridge","urgent":false}]}`;
+        const res = (await callGeminiVisionJson(prompt, lastFridgeDataUrl)) || (await callOpenRouterVisionJson(prompt, lastFridgeDataUrl));
+        if (!res) {
+          showToast('Не вдалося розпізнати фото');
+          return;
+        }
+        appendAiInvMessage('user', '📷 Фото амбару');
+        const question = String(res.question || 'Перевір розпізнані продукти в чернетці нижче та натисни «✓ В амбар».').trim();
+        appendAiInvMessage('ai', question);
+        aiInventoryHistory.push({ role: 'ai', text: question });
+        if (Array.isArray(res.items) && res.items.length > 0) {
+          aiInventoryDrafts = res.items.filter(it => it && it.name);
+          renderAiInventoryDrafts();
+        }
+        cancelFridgePreview();
+        document.getElementById('ai-inv-messages')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        showToast('📷 Фото перевірено через ШІ!');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = orig; }
+      }
     }
 
     function handleReceiptPhoto(e) {
@@ -1124,6 +1399,97 @@
 
     function cancelReceiptPreview() {
       document.getElementById('receipt-preview-card')?.classList.add('hidden');
+      receiptDrafts = [];
+      renderReceiptDrafts();
+    }
+
+    function renderReceiptDrafts() {
+      const wrap = document.getElementById('receipt-drafts');
+      if (!wrap) return;
+      if (!Array.isArray(receiptDrafts) || receiptDrafts.length === 0) {
+        wrap.classList.add('hidden');
+        wrap.innerHTML = '';
+        return;
+      }
+      wrap.classList.remove('hidden');
+      wrap.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-bold uppercase hint-text">Перевір товари з чеку:</span>
+          <button type="button" onclick="confirmAllReceiptDrafts()" class="px-2 py-1 rounded-lg bg-emerald-500 text-white text-[10px] font-bold">✓ Все в амбар</button>
+        </div>
+        ${receiptDrafts.map((d, idx) => `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-500/10 text-[11px]">
+            <div class="min-w-0">
+              <span class="font-bold">${d.name}</span>
+              <span class="text-emerald-400 font-semibold ml-1">${d.qty} ${d.unit || 'шт'}</span>
+              ${Number(d.price) > 0 ? `<span class="hint-text ml-1">· ${Number(d.price).toFixed(2)} zł</span>` : ''}
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="confirmReceiptDraft(${idx})" class="px-2 py-1 rounded-lg bg-emerald-500 text-white text-[10px] font-bold">✓</button>
+              <button type="button" onclick="removeReceiptDraft(${idx})" class="px-1.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 text-[10px] font-bold">✕</button>
+            </div>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    function confirmReceiptDraft(idx) {
+      const d = receiptDrafts[idx];
+      if (!d) return;
+      const name = String(d.name || '').trim();
+      const qty = Math.max(1, Math.round(Number(d.qty) || 1));
+      const unit = d.unit || 'шт';
+      const price = Number(d.price) || 0;
+      const category = CATEGORY_META[d.category] ? d.category : 'fridge';
+      if (!name) return;
+      const existing = state.fridge.find(f => f.name.toLowerCase() === name.toLowerCase() && f.unit === unit);
+      if (existing) {
+        existing.qty += qty;
+        if (price > 0) existing.pricePerUnit = price;
+      } else {
+        state.fridge.unshift({ id: 'rec_' + Date.now() + '_' + idx, name, qty, unit, pricePerUnit: price, category, urgent: false, packMeta: null });
+      }
+      receiptDrafts.splice(idx, 1);
+      saveState();
+      renderAll();
+      renderReceiptDrafts();
+      showToast(`🧾 В амбар: ${name}`);
+    }
+
+    function confirmAllReceiptDrafts() {
+      const count = receiptDrafts.length;
+      while (receiptDrafts.length > 0) confirmReceiptDraft(0);
+      showToast(`🧾 Перенесено в амбар: ${count} поз.`);
+    }
+
+    function removeReceiptDraft(idx) {
+      receiptDrafts.splice(idx, 1);
+      renderReceiptDrafts();
+    }
+
+    async function analyzeReceiptPhotoWithAI() {
+      if (!lastReceiptDataUrl) return showToast('Спочатку сфотографуй чек');
+      if (!getAiKey() && !getOpenRouterKey()) {
+        openAiSettings();
+        return showToast('Спочатку підключи ШІ-ключ');
+      }
+      const btn = document.getElementById('analyze-receipt-btn');
+      const orig = btn ? btn.textContent : '🤖 Розпізнати чек (ШІ)';
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Читаю чек...'; }
+      try {
+        const prompt = `Прочитай цей чек / paragon. Витягни ТІЛЬКИ реальні харчові продукти (без знижок, пакетів, сум і ПДВ).
+Переклади назви зрозумілою українською мовою. Поверни ТІЛЬКИ JSON:
+{"items":[{"name":"Куряче філе","qty":500,"unit":"г","price":18.99,"category":"fridge"}]}`;
+        const res = (await callGeminiVisionJson(prompt, lastReceiptDataUrl)) || (await callOpenRouterVisionJson(prompt, lastReceiptDataUrl));
+        if (!res || !Array.isArray(res.items) || res.items.length === 0) {
+          return showToast('Не вдалося розпізнати товари з чеку');
+        }
+        receiptDrafts = res.items.filter(it => it && it.name);
+        renderReceiptDrafts();
+        showToast(`🧾 Знайдено ${receiptDrafts.length} поз. — підтвердь нижче`);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = orig; }
+      }
     }
 
     function handleTagPhoto(e) {
@@ -1356,7 +1722,10 @@
       try {
         const fridgeList = state.fridge.map(f => `${f.name} (${f.qty} ${f.unit})`).join(', ');
         const activeSlots = ['breakfast', 'lunch', 'dinner'].filter(s => state.enabledSlots[s]);
-        const prompt = `Продукти в амбарі: ${fridgeList}. Склади меню (${activeSlots.join(', ')}) для ${state.adults} дорослих і ${state.kids} дітей. Поверни ТІЛЬКИ JSON: {"breakfast":{"title":"...","ingredients":[{"name":"...","baseQty":80,"unit":"г"}],"steps":["..."]}}`;
+        const prompt = `Продукти в амбарі: ${fridgeList}. Склади меню (${activeSlots.join(', ')}) для ${state.adults} дорослих і ${state.kids} дітей.
+СУВОРЕ ПРАВИЛО: Використовуй ТІЛЬКИ продукти, які є в амбарі! НЕ вигадуй відсутні інгредієнти.
+Якщо для повноцінного меню не вистачає базових продуктів, додай їх у масив "toBuy" (напр. ["Яйця, 10 шт"]).
+Поверни ТІЛЬКИ JSON: {"breakfast":{"title":"...","ingredients":[{"name":"...","baseQty":80,"unit":"г"}],"steps":["..."]},"toBuy":[]}`;
         const plan = (await callGeminiJson(prompt)) || (await callOpenRouterJson(prompt));
         if (!plan) return showToast('Не вдалося згенерувати меню');
         activeSlots.forEach(slot => {
@@ -1369,9 +1738,17 @@
             };
           }
         });
+        if (Array.isArray(plan.toBuy) && plan.toBuy.length > 0) {
+          plan.toBuy.forEach(item => {
+            const clean = String(item || '').trim();
+            if (clean && !aiShopDrafts.includes(clean)) aiShopDrafts.push(clean);
+          });
+          appendAiShopMessage('ai', `З меню пропоную докупити: ${plan.toBuy.join(', ')}. Підтвердь нижче, чи додати в список.`);
+          renderAiShopDrafts();
+        }
         saveState();
         renderMenu();
-        showToast('✨ Меню створено!');
+        showToast(plan.toBuy?.length ? '✨ Меню створено! Є пропозиції в Закупках' : '✨ Меню створено!');
       } finally {
         btn.disabled = false;
         btn.textContent = orig;
