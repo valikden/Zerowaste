@@ -2,28 +2,32 @@
 <html lang="uk">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Zero Waste Кухня</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ZeroWaste</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg-color: #0f172a;
-      --secondary-bg: #1e293b;
-      --text-color: #f8fafc;
-      --hint-color: #94a3b8;
+      --bg-color: var(--tg-theme-bg-color, #0b1120);
+      --secondary-bg: var(--tg-theme-secondary-bg-color, #111827);
+      --text-color: var(--tg-theme-text-color, #f1f5f9);
+      --hint-color: var(--tg-theme-hint-color, #94a3b8);
     }
-    body {
+    html, body {
       font-family: 'Inter', sans-serif;
-      background-color: var(--bg-color);
+      background: radial-gradient(circle at top, #172554 0%, #0b1120 48%, #070b14 100%);
       color: var(--text-color);
       -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
     }
     .app-card {
-      background-color: var(--secondary-bg);
-      border: 1px solid rgba(148, 163, 184, 0.14);
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.86) 0%, rgba(15, 23, 42, 0.92) 100%);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      box-shadow: 0 10px 28px rgba(2, 6, 23, 0.35);
+      backdrop-filter: blur(12px);
     }
     input, select {
       color: var(--text-color);
@@ -39,16 +43,16 @@
       scrollbar-width: none;
     }
     @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(4px); }
-      to { opacity: 1; transform: translateY(0); }
+      from { opacity: 0; }
+      to { opacity: 1; }
     }
     .animate-fade {
-      animation: fadeIn 0.2s ease-out;
+      animation: fadeIn 0.15s ease-out;
     }
     .meal-details {
       display: grid;
       grid-template-rows: 0fr;
-      transition: grid-template-rows 0.25s ease-out, opacity 0.2s ease-out;
+      transition: grid-template-rows 0.22s ease-out, opacity 0.18s ease-out;
       opacity: 0;
     }
     .meal-details.open {
@@ -60,265 +64,281 @@
     }
   </style>
 </head>
-<body class="min-h-screen pb-24">
+<body class="min-h-screen pb-44">
 
-  <!-- ШАПКА ДОДАТКУ -->
-  <header class="sticky top-0 z-30 backdrop-blur-md bg-slate-900/85 border-b border-slate-500/15 px-3 py-2 flex items-center justify-between">
+  <!-- МІНІМАЛІСТИЧНА ШАПКА -->
+  <header class="sticky top-0 z-30 backdrop-blur-md bg-slate-950/90 border-b border-slate-500/15 px-4 py-2.5 flex items-center justify-between">
     <div class="flex items-center gap-2">
-      <div class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-base font-bold">
-        🥗
-      </div>
-      <h1 class="text-sm font-extrabold leading-tight">Zero Waste</h1>
+      <span class="text-sm font-extrabold tracking-tight">ZeroWaste</span>
     </div>
-    <div class="flex items-center gap-2 -mr-1.5">
-      <button type="button" id="header-add-fridge-btn" onclick="toggleAddFridgeForm()" title="Додати вручну" class="hidden w-7 h-7 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold shadow flex items-center justify-center transition">
-        ＋
-      </button>
-      <button type="button" onclick="openAiSettings()" id="ai-status-btn" title="Налаштування ШІ" class="flex flex-col items-center justify-center px-2 py-0.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400 transition">
-        <span class="text-lg leading-none">⚙️</span>
-        <span id="ai-status-label" class="text-[9px] font-semibold leading-tight mt-0.5">не підключено</span>
+    <div class="flex items-center gap-1">
+      <button type="button" id="header-add-btn" onclick="toggleAddFridgeForm()" class="hidden w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 text-lg font-bold items-center justify-center transition" title="Додати вручну">＋</button>
+      <button type="button" onclick="openAiSettings()" id="ai-status-btn" class="relative h-9 px-2.5 rounded-xl bg-slate-800/90 border border-slate-500/20 flex items-center gap-1.5 text-xs font-semibold transition">
+        <span class="text-base leading-none">⚙️</span>
+        <span id="ai-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
       </button>
     </div>
   </header>
 
-  <main class="max-w-md mx-auto px-4 pt-4 space-y-4">
+  <main class="max-w-md mx-auto px-4 pt-3 space-y-3">
 
-    <!-- ВКЛАДКА 1: МЕНЮ НА ТИЖДЕНЬ -->
-    <section id="tab-menu" class="space-y-4 animate-fade">
-      <div class="app-card rounded-2xl px-3 py-2 flex items-center justify-between gap-2 shadow-sm">
-        <span class="text-xs font-bold shrink-0">Склад сім'ї</span>
-        <div class="flex items-center gap-2.5">
+    <!-- ВКЛАДКА 1: МЕНЮ -->
+    <section id="tab-menu" class="space-y-3 animate-fade">
+      <!-- МІНІМАЛІСТИЧНИЙ СКЛАД СІМ'Ї -->
+      <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-500/15 text-[11px]">
+        <span class="hint-text font-medium">Сім'я</span>
+        <div class="flex items-center gap-3">
           <div class="flex items-center gap-1">
-            <span class="text-[10px] hint-text">Дор.</span>
-            <button type="button" onclick="changeFamily('adults', -1)" class="w-5 h-5 rounded-md bg-slate-500/20 text-[11px] font-bold">−</button>
-            <span id="adults-count" class="text-xs font-bold w-3.5 text-center">2</span>
-            <button type="button" onclick="changeFamily('adults', 1)" class="w-5 h-5 rounded-md bg-emerald-500/20 text-emerald-400 text-[11px] font-bold">+</button>
+            <span class="hint-text">Дор.</span>
+            <button type="button" onclick="changeFamily('adults', -1)" class="w-5 h-5 rounded bg-slate-800 font-bold">−</button>
+            <span id="adults-count" class="font-bold w-3 text-center">2</span>
+            <button type="button" onclick="changeFamily('adults', 1)" class="w-5 h-5 rounded bg-slate-800 text-emerald-400 font-bold">+</button>
           </div>
           <div class="flex items-center gap-1">
-            <span class="text-[10px] hint-text">Діт.</span>
-            <button type="button" onclick="changeFamily('kids', -1)" class="w-5 h-5 rounded-md bg-slate-500/20 text-[11px] font-bold">−</button>
-            <span id="kids-count" class="text-xs font-bold w-3.5 text-center">1</span>
-            <button type="button" onclick="changeFamily('kids', 1)" class="w-5 h-5 rounded-md bg-emerald-500/20 text-emerald-400 text-[11px] font-bold">+</button>
+            <span class="hint-text">Діт.</span>
+            <button type="button" onclick="changeFamily('kids', -1)" class="w-5 h-5 rounded bg-slate-800 font-bold">−</button>
+            <span id="kids-count" class="font-bold w-3 text-center">1</span>
+            <button type="button" onclick="changeFamily('kids', 1)" class="w-5 h-5 rounded bg-slate-800 text-emerald-400 font-bold">+</button>
           </div>
         </div>
       </div>
 
-      <div id="days-bar" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+      <div id="days-bar" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
 
-      <div class="grid grid-cols-3 gap-2">
+      <!-- ПЕРЕМИКАЧІ ПРИЙОМІВ ЇЖІ (МІНІМУМ 1 АКТИВНИЙ) -->
+      <div class="grid grid-cols-3 gap-1.5">
         <button type="button" id="toggle-breakfast" onclick="toggleMealSlot('breakfast')" class="py-2 px-2 rounded-xl text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 transition">
-          ☀️ Сніданок ✓
+          ☀️ Сніданок
         </button>
         <button type="button" id="toggle-lunch" onclick="toggleMealSlot('lunch')" class="py-2 px-2 rounded-xl text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 transition">
-          🍲 Обід ✓
+          🍲 Обід
         </button>
         <button type="button" id="toggle-dinner" onclick="toggleMealSlot('dinner')" class="py-2 px-2 rounded-xl text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 transition">
-          🌙 Вечеря ✓
+          🌙 Вечеря
         </button>
       </div>
 
-      <div class="app-card rounded-2xl p-4 shadow-sm space-y-2">
+      <div class="app-card rounded-2xl p-3.5 space-y-2">
         <div class="flex items-center justify-between">
-          <h3 class="text-xs font-bold">♻️ Використання запасів</h3>
-          <span id="zero-waste-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">
-            0 продуктів
-          </span>
+          <span class="text-xs font-bold">ШІ Меню з амбару</span>
+          <span id="zero-waste-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 hint-text">0 поз.</span>
         </div>
-        <div id="balance-list" class="space-y-1.5 text-[11px] hint-text"></div>
-        <button type="button" id="ai-menu-btn" onclick="generateMenuWithAI()" class="w-full mt-2 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold shadow-md transition">
-          ✨ Згенерувати меню з моїх продуктів (ШІ)
+        <div id="balance-list" class="text-[11px] hint-text"></div>
+        <button type="button" id="ai-menu-btn" onclick="generateMenuWithAI()" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-bold transition">
+          ✨ Згенерувати через ШІ
         </button>
       </div>
 
-      <div id="meals-container" class="space-y-3"></div>
+      <div id="meals-container" class="space-y-2.5"></div>
     </section>
 
     <!-- ВКЛАДКА 2: АМБАР -->
-    <section id="tab-fridge" class="hidden space-y-4">
+    <section id="tab-fridge" class="hidden space-y-3 animate-fade">
       <input id="fridge-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFridgePhoto(event)" />
+      <input id="tag-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleTagPhoto(event)" />
 
-      <!-- ШІ-ІНВЕНТАРИЗАЦІЯ (МІНІМАЛІСТИЧНИЙ ЧАТ ВНИЗУ) -->
-      <div id="ai-inventory-card" class="hidden fixed left-3 right-3 bottom-16 z-30 max-w-md mx-auto app-card rounded-2xl p-3 shadow-xl space-y-2 border-indigo-500/30">
+      <div id="fridge-preview-card" class="hidden app-card rounded-2xl p-3.5 space-y-2.5 border-sky-500/40">
         <div class="flex items-center justify-between">
-          <h3 class="text-xs font-bold">🤖 Комірник</h3>
-          <button type="button" onclick="clearAiInventoryChat()" class="text-[10px] font-semibold hint-text px-2 py-0.5 rounded-lg bg-slate-500/15 hover:bg-slate-500/25 transition">Очистити</button>
+          <h3 class="text-xs font-bold">📷 Фото амбару</h3>
+          <button type="button" onclick="cancelFridgePreview()" class="text-xs font-semibold text-rose-400">✕</button>
         </div>
-
-        <div id="ai-inv-messages" class="space-y-1.5 max-h-44 overflow-y-auto text-[11px]">
-          <div class="px-3 py-2 rounded-xl bg-indigo-500/10 text-slate-200">
-            Напиши, сфотографуй чек/продукти або продиктуй, що є в амбарі. Я уточню грами і запишу після підтвердження.
-          </div>
-        </div>
-
-        <div id="ai-inv-drafts" class="hidden space-y-1.5"></div>
-
-        <form onsubmit="sendAiInventoryMessage(event)" class="flex items-center gap-1.5">
-          <div id="ai-inv-timer" class="hidden flex-1 min-w-0 px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-bold flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
-            <span>Запис: <span id="ai-inv-timer-val">0:00</span></span>
-          </div>
-          <input id="ai-inv-input" type="text" placeholder="Що є в амбарі..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-indigo-500" />
-          <button type="button" id="ai-inv-media-btn"
-            onpointerdown="tgMediaDown('inv', event)"
-            onpointerup="tgMediaUp('inv', event)"
-            onpointerleave="tgMediaCancel('inv')"
-            onpointercancel="tgMediaCancel('inv')"
-            oncontextmenu="event.preventDefault()"
-            title="Тап: 🎤/📷 | Затиснути: дія"
-            class="w-9 h-9 rounded-xl bg-violet-500/20 text-violet-300 text-base flex items-center justify-center shrink-0 select-none touch-none transition">
-            🎤
-          </button>
-        </form>
+        <img id="fridge-preview-img" src="" alt="Фото амбару" class="w-full max-h-52 object-contain rounded-xl bg-slate-950/60" />
+        <button type="button" id="analyze-fridge-photo-btn" onclick="analyzeFridgePhotoWithAI()" class="w-full py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold transition">
+          🤖 Розпізнати продукти (ШІ)
+        </button>
       </div>
+
+      <form id="add-fridge-form" onsubmit="addFridgeItem(event)" class="hidden app-card rounded-2xl p-3.5 space-y-2.5 border-emerald-500/40">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold">Додати вручну</h3>
+          <button type="button" onclick="toggleAddFridgeForm()" class="text-xs font-semibold text-rose-400">✕</button>
+        </div>
+        <input id="fridge-name" type="text" required placeholder="Назва продукту (напр. Маскарпоне)" class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
+        <div class="grid grid-cols-3 gap-2">
+          <input id="fridge-qty" type="number" min="1" value="250" required placeholder="К-сть" class="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-500/20 text-xs" />
+          <select id="fridge-unit" class="px-2 py-2 rounded-xl bg-slate-900/90 border border-slate-500/20 text-xs">
+            <option value="г">г</option>
+            <option value="мл">мл</option>
+            <option value="шт">шт</option>
+          </select>
+          <input id="fridge-price" type="number" step="0.01" min="0" placeholder="Ціна, zł" class="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-500/20 text-xs" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="fridge-packs" type="number" min="0" placeholder="Упаковок (напр. 3)" class="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-500/20 text-xs" />
+          <input id="fridge-pack-size" type="number" min="0" placeholder="Вага 1 уп г/мл (250)" class="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-500/20 text-xs" />
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="fridge-category" class="flex-1 px-2.5 py-2 rounded-xl bg-slate-900/90 border border-slate-500/20 text-xs">
+            <option value="fridge">🧊 Холод.</option>
+            <option value="pantry">🌾 Комора</option>
+            <option value="canned">🥫 Консерви</option>
+            <option value="fruits">🍎 Фрукти</option>
+            <option value="vegetables">🥦 Овочі</option>
+            <option value="bakery">🥖 Хліб</option>
+            <option value="drinks">🧃 Напої</option>
+          </select>
+          <label class="flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-2 rounded-xl bg-amber-500/15 text-amber-400 cursor-pointer shrink-0">
+            <input id="fridge-urgent" type="checkbox" class="accent-amber-500" />
+            <span>🔥 Першим</span>
+          </label>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition">Зберегти</button>
+      </form>
 
       <div id="fridge-filter-bar" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-        <button type="button" onclick="setFridgeFilter('all')" id="filter-all" class="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-500 text-white shrink-0 transition">Усі</button>
-        <button type="button" onclick="setFridgeFilter('urgent')" id="filter-urgent" class="px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0 transition">🔥 Першим</button>
-        <button type="button" onclick="setFridgeFilter('fridge')" id="filter-fridge" class="px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0 transition">🧊 Холодильник</button>
-        <button type="button" onclick="setFridgeFilter('pantry')" id="filter-pantry" class="px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0 transition">🌾 Комора</button>
-        <button type="button" onclick="setFridgeFilter('canned')" id="filter-canned" class="px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0 transition">🥫 Консерви</button>
-        <button type="button" onclick="setFridgeFilter('fruits')" id="filter-fruits" class="px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0 transition">🍎 Фрукти</button>
-        <button type="button" onclick="setFridgeFilter('vegetables')" id="filter-vegetables" class="px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0 transition">🥦 Овочі</button>
-        <button type="button" onclick="setFridgeFilter('bakery')" id="filter-bakery" class="px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0 transition">🥖 Хліб</button>
-        <button type="button" onclick="setFridgeFilter('drinks')" id="filter-drinks" class="px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0 transition">🧃 Соки</button>
+        <button type="button" onclick="setFridgeFilter('all')" id="filter-all" class="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-500 text-slate-950 shrink-0">Усі</button>
+        <button type="button" onclick="setFridgeFilter('urgent')" id="filter-urgent" class="px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0">🔥 Першим</button>
+        <button type="button" onclick="setFridgeFilter('fridge')" id="filter-fridge" class="px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0">🧊 Холод.</button>
+        <button type="button" onclick="setFridgeFilter('pantry')" id="filter-pantry" class="px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0">🌾 Комора</button>
+        <button type="button" onclick="setFridgeFilter('vegetables')" id="filter-vegetables" class="px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0">🥦 Овочі</button>
+        <button type="button" onclick="setFridgeFilter('fruits')" id="filter-fruits" class="px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0">🍎 Фрукти</button>
       </div>
 
-      <div id="fridge-list" class="space-y-2 pb-44"></div>
+      <div id="fridge-list" class="space-y-2"></div>
     </section>
 
     <!-- ВКЛАДКА 3: ЗАКУПКИ -->
-    <section id="tab-shop" class="hidden space-y-4">
-      <div id="ai-shop-card" class="hidden fixed left-3 right-3 bottom-16 z-30 max-w-md mx-auto app-card rounded-2xl p-3 shadow-xl space-y-2 border-violet-500/30">
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs font-bold">🤖 ШІ-закупки</h3>
-          <button type="button" onclick="clearAiShopChat()" class="text-[10px] font-semibold hint-text px-2 py-0.5 rounded-lg bg-slate-500/15 hover:bg-slate-500/25 transition">Очистити</button>
-        </div>
-
-        <div id="ai-shop-messages" class="space-y-1.5 max-h-40 overflow-y-auto text-[11px]">
-          <div class="px-3 py-2 rounded-xl bg-violet-500/10 text-slate-200">
-            Напиши або продиктуй, що докупити. Фото чеку автоматично йде в чат Комірника в амбарі.
-          </div>
-        </div>
-
-        <div id="ai-shop-drafts" class="hidden space-y-1.5"></div>
-
-        <form onsubmit="sendAiShopMessage(event)" class="flex items-center gap-1.5">
-          <div id="ai-shop-timer" class="hidden flex-1 min-w-0 px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-bold flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
-            <span>Запис: <span id="ai-shop-timer-val">0:00</span></span>
-          </div>
-          <input id="ai-shop-input" type="text" placeholder="Що докупити..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-violet-500" />
-          <button type="button" id="ai-shop-media-btn"
-            onpointerdown="tgMediaDown('shop', event)"
-            onpointerup="tgMediaUp('shop', event)"
-            onpointerleave="tgMediaCancel('shop')"
-            onpointercancel="tgMediaCancel('shop')"
-            oncontextmenu="event.preventDefault()"
-            title="Тап: 🎤/📷 | Затиснути: дія"
-            class="w-9 h-9 rounded-xl bg-violet-500/20 text-violet-300 text-base flex items-center justify-center shrink-0 select-none touch-none transition">
-            🎤
-          </button>
-        </form>
-      </div>
-
+    <section id="tab-shop" class="hidden space-y-3 animate-fade">
       <input id="receipt-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleReceiptPhoto(event)" />
 
-      <div class="app-card rounded-2xl p-4 shadow-sm space-y-3">
+      <div class="app-card rounded-2xl p-3.5 space-y-2.5">
         <div class="flex items-center justify-between">
-          <h3 class="text-xs font-bold">🛒 Список покупок</h3>
-          <span id="shop-count-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-500/15 hint-text">0 поз.</span>
+          <h2 class="text-xs font-bold">Список покупок</h2>
+          <span id="shop-count-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 hint-text">0 поз.</span>
         </div>
-        <form onsubmit="addShoppingItem(event)" class="flex items-center gap-1.5">
-          <input id="shop-item-name" type="text" required placeholder="Додати товар вручну..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
-          <button type="submit" class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shrink-0">＋</button>
-        </form>
         <div id="shopping-list" class="space-y-1.5"></div>
-        <button type="button" id="move-bought-btn" onclick="moveBoughtToFridge()" class="hidden w-full py-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 text-xs font-bold transition">
+        <button type="button" id="move-bought-btn" onclick="moveBoughtToFridge()" class="hidden w-full py-2 rounded-xl bg-sky-500 text-white text-[11px] font-bold">
           🏺 Перенести куплене в амбар
         </button>
       </div>
-      <div class="h-44"></div>
+
+      <div id="receipt-preview-card" class="hidden app-card rounded-2xl p-3.5 space-y-2.5 border-indigo-500/40">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold">🧾 Фото чеку</h3>
+          <button type="button" onclick="cancelReceiptPreview()" class="text-xs font-semibold text-rose-400">✕</button>
+        </div>
+        <img id="receipt-preview-img" src="" alt="Фото чеку" class="w-full max-h-56 object-contain rounded-xl bg-slate-950/60" />
+        <button type="button" id="analyze-receipt-btn" onclick="analyzeReceiptPhotoWithAI()" class="w-full py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold transition">
+          🤖 Розпізнати чек (ШІ)
+        </button>
+        <div id="receipt-drafts" class="hidden space-y-1.5 pt-1"></div>
+      </div>
     </section>
+
   </main>
 
+  <!-- ЗАКРІПЛЕНИЙ ВНИЗУ ШІ КОМІРНИК (АМБАР) -->
+  <div id="ai-inv-dock" class="hidden fixed bottom-[58px] inset-x-0 z-40 px-3 pb-1.5 pointer-events-none">
+    <div class="max-w-md mx-auto space-y-1.5 pointer-events-auto">
+      <div class="flex items-center justify-between px-2">
+        <span class="text-[11px] font-bold text-slate-300">ШІ Комірник</span>
+        <button type="button" onclick="clearAiInventoryChat()" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-900/90 border border-slate-500/20 hint-text hover:text-slate-100 transition">Очистити</button>
+      </div>
+      <div class="app-card rounded-[26px] p-2.5 shadow-2xl border-slate-500/25 space-y-2">
+        <div id="ai-inv-messages" class="space-y-1.5 max-h-28 overflow-y-auto text-[11px] px-1">
+          <div class="px-3 py-1.5 rounded-2xl bg-slate-900/90 text-slate-300">
+            Напиши, що є в амбарі, або затисни 🎤 / 📷.
+          </div>
+        </div>
+        <div id="ai-inv-drafts" class="hidden space-y-1"></div>
+        <form onsubmit="sendAiInventoryMessage(event)" class="flex items-center gap-2">
+          <input id="ai-inv-input" type="text" placeholder="Повідомлення" aria-label="Повідомлення ШІ Комірнику" class="flex-1 h-12 px-4 rounded-full bg-slate-950/90 border border-slate-500/25 text-sm focus:outline-none focus:border-emerald-500" />
+          <button type="button" id="inv-media-btn" data-mode="voice" class="w-12 h-12 rounded-full bg-slate-800/95 border border-slate-500/25 flex items-center justify-center text-lg shrink-0 select-none shadow-md transition" style="touch-action: none;">
+            🎤
+          </button>
+        </form>
+        <div id="inv-voice-timer" class="hidden text-[10px] font-mono text-rose-400 px-2">● Запис 0:00</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ЗАКРІПЛЕНИЙ ВНИЗУ ШІ ЗАКУПКИ (ЗАКУПКИ) -->
+  <div id="ai-shop-dock" class="hidden fixed bottom-[58px] inset-x-0 z-40 px-3 pb-1.5 pointer-events-none">
+    <div class="max-w-md mx-auto space-y-1.5 pointer-events-auto">
+      <div class="flex items-center justify-between px-2">
+        <span class="text-[11px] font-bold text-slate-300">ШІ Закупки</span>
+        <button type="button" onclick="clearAiShopChat()" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-900/90 border border-slate-500/20 hint-text hover:text-slate-100 transition">Очистити</button>
+      </div>
+      <div class="app-card rounded-[26px] p-2.5 shadow-2xl border-slate-500/25 space-y-2">
+        <div id="ai-shop-messages" class="space-y-1.5 max-h-28 overflow-y-auto text-[11px] px-1">
+          <div class="px-3 py-1.5 rounded-2xl bg-slate-900/90 text-slate-300">
+            Що докупити (голос) або фото чеку (📷).
+          </div>
+        </div>
+        <div id="ai-shop-drafts" class="hidden space-y-1"></div>
+        <form onsubmit="sendAiShopMessage(event)" class="flex items-center gap-2">
+          <input id="ai-shop-input" type="text" placeholder="Повідомлення" aria-label="Повідомлення ШІ Закупкам" class="flex-1 h-12 px-4 rounded-full bg-slate-950/90 border border-slate-500/25 text-sm focus:outline-none focus:border-emerald-500" />
+          <button type="button" id="shop-media-btn" data-mode="voice" class="w-12 h-12 rounded-full bg-slate-800/95 border border-slate-500/25 flex items-center justify-center text-lg shrink-0 select-none shadow-md transition" style="touch-action: none;">
+            🎤
+          </button>
+        </form>
+        <div id="shop-voice-timer" class="hidden text-[10px] font-mono text-rose-400 px-2">● Запис 0:00</div>
+      </div>
+    </div>
+  </div>
+
   <!-- НИЖНЯ ПАНЕЛЬ НАВІГАЦІЇ -->
-  <nav class="fixed bottom-0 left-0 right-0 z-40 backdrop-blur-md bg-slate-900/90 border-t border-slate-500/15 px-3 py-2">
-    <div class="max-w-md mx-auto grid grid-cols-3 gap-2">
-      <button type="button" id="nav-menu" onclick="switchTab('menu')" class="flex flex-col items-center justify-center py-2 rounded-xl bg-emerald-500/15 text-emerald-400 transition">
-        <span class="text-base leading-none">🍽️</span>
-        <span class="text-[10px] font-bold mt-1">Меню</span>
+  <nav class="fixed bottom-0 inset-x-0 z-50 bg-slate-950 border-t border-slate-500/15 px-3 py-1.5" style="touch-action: manipulation;">
+    <div class="max-w-md mx-auto grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+      <button type="button" id="nav-menu" onclick="switchTab('menu')" class="flex flex-col items-center justify-center py-1.5 rounded-xl bg-emerald-500/15 text-emerald-400 transition">
+        <span>🍽️</span>
+        <span>Меню</span>
       </button>
-      <button type="button" id="nav-fridge" onclick="switchTab('fridge')" class="flex flex-col items-center justify-center py-2 rounded-xl hint-text transition">
-        <span class="text-base leading-none">🏺</span>
-        <span class="text-[10px] font-bold mt-1">Амбар</span>
+      <button type="button" id="nav-fridge" onclick="switchTab('fridge')" class="flex flex-col items-center justify-center py-1.5 rounded-xl hint-text transition">
+        <span>🏺</span>
+        <span>Амбар</span>
       </button>
-      <button type="button" id="nav-shop" onclick="switchTab('shop')" class="flex flex-col items-center justify-center py-2 rounded-xl hint-text transition">
-        <span class="text-base leading-none">🛒</span>
-        <span class="text-[10px] font-bold mt-1">Закупки</span>
+      <button type="button" id="nav-shop" onclick="switchTab('shop')" class="flex flex-col items-center justify-center py-1.5 rounded-xl hint-text transition">
+        <span>🛍️</span>
+        <span>Закупки</span>
       </button>
     </div>
   </nav>
 
-  <!-- МОДАЛЬНЕ ВІКНО РУЧНОГО ДОДАВАННЯ В АМБАР -->
-  <div id="add-fridge-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-3 sm:p-4 overflow-y-auto" style="overscroll-behavior: contain;">
-    <form id="add-fridge-form" onsubmit="addFridgeItem(event)" class="app-card rounded-2xl p-4 sm:p-5 w-full max-w-sm shadow-xl space-y-3 border-emerald-500/40">
+  <!-- МОДАЛЬНЕ ВІКНО НАЛАШТУВАНЬ -->
+  <div id="ai-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="app-card rounded-2xl p-4 w-full max-w-sm shadow-xl space-y-3 max-h-[82dvh] overflow-y-auto">
       <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold">＋ Додати продукт вручну</h3>
-        <button type="button" onclick="toggleAddFridgeForm()" class="text-xs font-semibold text-rose-400 px-2 py-1">✕ Закрити</button>
-      </div>
-      <input id="fridge-name" type="text" required placeholder="Назва (напр. Маскарпоне)" class="w-full px-3 py-2.5 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
-      <div class="grid grid-cols-3 gap-2">
-        <input id="fridge-qty" type="number" min="1" value="1" required placeholder="К-сть" class="px-3 py-2.5 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
-        <select id="fridge-unit" class="px-2 py-2.5 rounded-xl bg-slate-800 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500">
-          <option value="г">г</option>
-          <option value="шт">шт</option>
-          <option value="мл">мл</option>
-        </select>
-        <input id="fridge-price" type="number" step="0.01" min="0" placeholder="Ціна, zł" class="px-3 py-2.5 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
-      </div>
-      <div class="flex items-center gap-2">
-        <select id="fridge-category" class="flex-1 px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500">
-          <option value="fridge">🧊 Холодильник</option>
-          <option value="pantry">🌾 Комора / крупи</option>
-          <option value="canned">🥫 Консерви / закрутки</option>
-          <option value="fruits">🍎 Фрукти</option>
-          <option value="vegetables">🥦 Овочі</option>
-          <option value="bakery">🥖 Хліб / випічка</option>
-          <option value="drinks">🧃 Соки / напої</option>
-        </select>
-        <label class="flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-2 rounded-xl bg-amber-500/15 text-amber-400 cursor-pointer shrink-0">
-          <input id="fridge-urgent" type="checkbox" class="accent-amber-500" />
-          <span>🔥 Першим</span>
-        </label>
-      </div>
-      <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition">Зберегти в амбар</button>
-    </form>
-  </div>
-
-  <!-- МОДАЛЬНЕ ВІКНО НАЛАШТУВАННЯ ШІ -->
-  <div id="ai-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-3 sm:p-4 overflow-y-auto" style="overscroll-behavior: contain;">
-    <div class="app-card rounded-2xl p-4 sm:p-5 w-full max-w-sm shadow-xl space-y-3">
-      <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold">⚙️ Налаштування ШІ</h3>
+        <h3 class="text-sm font-bold">⚙️ Налаштування</h3>
         <button type="button" onclick="closeAiSettings()" class="text-sm hint-text font-bold px-2 py-1">✕</button>
       </div>
-      <input id="gemini-api-key-input" type="password" autocomplete="off" placeholder="Gemini API key (AIzaSy...)" class="w-full px-3 py-2.5 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-emerald-500" />
+      <input id="gemini-api-key-input" type="password" autocomplete="off" placeholder="Gemini API Key (AIzaSy...)" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-500/20 text-xs" />
       <div class="flex gap-2">
-        <button type="button" onclick="saveAiKey()" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-white text-xs font-bold">Зберегти</button>
-        <button type="button" onclick="clearAiKey()" class="px-3 py-2.5 rounded-xl bg-rose-500/15 text-rose-400 text-xs font-semibold">Видалити</button>
+        <button type="button" onclick="saveAiKey()" class="flex-1 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold">Зберегти</button>
+        <button type="button" onclick="clearAiKey()" class="px-3 py-2 rounded-xl bg-rose-500/15 text-rose-400 text-xs font-semibold">Видалити</button>
       </div>
-      <input id="openrouter-api-key-input" type="password" autocomplete="off" placeholder="OpenRouter API key (sk-or-v1-...)" class="w-full px-3 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs focus:outline-none focus:border-amber-400" />
-      <button type="button" onclick="saveOpenRouterKey()" class="w-full py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">Зберегти OpenRouter</button>
+      <div class="border-t border-slate-500/20 pt-3 space-y-2">
+        <div class="text-xs font-bold">⚡ OpenRouter (резерв)</div>
+        <input id="openrouter-api-key-input" type="password" autocomplete="off" placeholder="sk-or-v1-..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-500/20 text-xs" />
+        <div class="flex gap-2">
+          <button type="button" onclick="saveOpenRouterKey()" class="flex-1 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">Зберегти</button>
+          <button type="button" onclick="clearOpenRouterKey()" class="px-3 py-2 rounded-xl bg-slate-800 text-xs font-semibold">Очистити</button>
+        </div>
+      </div>
+      <div class="border-t border-slate-500/20 pt-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold">☁️ Supabase</span>
+          <span id="cloud-status-badge" class="text-[10px] hint-text">вимкнено</span>
+        </div>
+        <input id="sb-url-input" type="url" placeholder="Project URL" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-500/20 text-xs" />
+        <input id="sb-key-input" type="password" placeholder="Anon Public Key" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-500/20 text-xs" />
+        <input id="sb-family-input" type="text" placeholder="Код сім'ї" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-500/20 text-xs" />
+        <div class="flex gap-2">
+          <button type="button" onclick="saveCloudSettings()" class="flex-1 py-2 rounded-xl bg-sky-500 text-white text-xs font-bold">Підключити</button>
+          <button type="button" onclick="clearCloudSettings()" class="px-3 py-2 rounded-xl bg-slate-800 text-xs font-semibold">Вимк.</button>
+        </div>
+      </div>
     </div>
   </div>
 
-  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-white text-xs font-bold shadow-lg whitespace-nowrap pointer-events-none"></div>
+  <div id="toast" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-slate-950 text-xs font-bold shadow-lg whitespace-nowrap pointer-events-none"></div>
 
   <script>
     const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
-    const STORAGE_KEY = 'zerowaste_kitchen_v4';
+    const STORAGE_KEY = 'zerowaste_kitchen_v5';
     const API_KEY_STORAGE = 'zerowaste_gemini_api_key';
     const OPENROUTER_KEY_STORAGE = 'zerowaste_openrouter_api_key';
+    const CLOUD_SETTINGS_KEY = 'zerowaste_supabase_cfg';
 
     const CATEGORY_META = {
       fridge: { label: 'Холодильник', icon: '🧊' },
@@ -326,28 +346,28 @@
       canned: { label: 'Консерви', icon: '🥫' },
       fruits: { label: 'Фрукти', icon: '🍎' },
       vegetables: { label: 'Овочі', icon: '🥦' },
-      bakery: { label: 'Хліб / випічка', icon: '🥖' },
-      drinks: { label: 'Соки / напої', icon: '🧃' }
+      bakery: { label: 'Хліб', icon: '🥖' },
+      drinks: { label: 'Напої', icon: '🧃' }
     };
 
+    let activeTab = 'menu';
     let lastReceiptDataUrl = '';
     let lastFridgeDataUrl = '';
     let toastTimer = null;
+    let cloudSyncTimer = null;
     let expandedMeals = {};
     let fridgeFilter = 'all';
+    let aiInventoryHistory = [];
     let aiInventoryDrafts = [];
+    let aiShopHistory = [];
     let aiShopDrafts = [];
-    let cookedUsageLog = [];
+    let receiptDrafts = [];
 
-    const tgMediaState = {
-      inv: { mode: 'voice', holdTimer: null, isHolding: false, rec: null, recTimer: null, seconds: 0, transcript: '' },
-      shop: { mode: 'voice', holdTimer: null, isHolding: false, rec: null, recTimer: null, seconds: 0, transcript: '' }
-    };
-
-    function formatHoldTime(sec) {
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      return `${m}:${String(s).padStart(2, '0')}`;
+    function safeGetStorage(key) {
+      try { return localStorage.getItem(key) || ''; } catch (e) { return ''; }
+    }
+    function safeSetStorage(key, val) {
+      try { localStorage.setItem(key, val); } catch (e) {}
     }
 
     function getTodayIndex() {
@@ -355,93 +375,10 @@
       return d === 0 ? 6 : d - 1;
     }
 
-    function triggerCameraInput(inputId) {
-      const el = document.getElementById(inputId);
-      if (!el) return;
-      try {
-        if (typeof el.showPicker === 'function') {
-          el.showPicker();
-          return;
-        }
-      } catch (e) {}
-      el.click();
-    }
-
-    function startHoldVoice(chat) {
-      const st = tgMediaState[chat];
-      const inp = document.getElementById(chat === 'inv' ? 'ai-inv-input' : 'ai-shop-input');
-      const timerWrap = document.getElementById(chat === 'inv' ? 'ai-inv-timer' : 'ai-shop-timer');
-      const timerVal = document.getElementById(chat === 'inv' ? 'ai-inv-timer-val' : 'ai-shop-timer-val');
-      const btn = document.getElementById(chat === 'inv' ? 'ai-inv-media-btn' : 'ai-shop-media-btn');
-
-      st.transcript = '';
-      st.seconds = 0;
-      if (timerVal) timerVal.textContent = formatHoldTime(0);
-      if (inp) inp.classList.add('hidden');
-      if (timerWrap) timerWrap.classList.remove('hidden');
-      if (btn) btn.classList.add('bg-rose-500/30', 'text-rose-300', 'scale-110');
-
-      clearInterval(st.recTimer);
-      st.recTimer = setInterval(() => {
-        st.seconds += 1;
-        if (timerVal) timerVal.textContent = formatHoldTime(st.seconds);
-      }, 1000);
-
-      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRec) {
-        showToast('Мікрофон не підтримується в цьому браузері');
-        return;
-      }
-
-      const rec = new SpeechRec();
-      rec.lang = 'uk-UA';
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.onresult = (ev) => {
-        let text = '';
-        for (let i = 0; i < ev.results.length; i++) {
-          const chunk = String(ev.results[i]?.[0]?.transcript || '').trim();
-          if (chunk) text += (text ? ' ' : '') + chunk;
-        }
-        if (text) st.transcript = text;
-      };
-      rec.onerror = () => {};
-      st.rec = rec;
-      try { rec.start(); } catch (e) {}
-    }
-
-    function stopHoldVoice(chat, shouldSend) {
-      const st = tgMediaState[chat];
-      const inp = document.getElementById(chat === 'inv' ? 'ai-inv-input' : 'ai-shop-input');
-      const timerWrap = document.getElementById(chat === 'inv' ? 'ai-inv-timer' : 'ai-shop-timer');
-      const btn = document.getElementById(chat === 'inv' ? 'ai-inv-media-btn' : 'ai-shop-media-btn');
-
-      clearInterval(st.recTimer);
-      st.recTimer = null;
-      if (inp) inp.classList.remove('hidden');
-      if (timerWrap) timerWrap.classList.add('hidden');
-      if (btn) btn.classList.remove('bg-rose-500/30', 'text-rose-300', 'scale-110');
-
-      const rec = st.rec;
-      st.rec = null;
-      if (rec) {
-        try { rec.stop(); } catch (e) {}
-      }
-
-      if (shouldSend) {
-        setTimeout(async () => {
-          const text = (st.transcript || '').trim();
-          if (!text) return;
-          if (!requireAiOrOpenSettings()) return;
-          if (chat === 'inv') {
-            appendAiInvMessage('user', `🎤 ${text}`);
-            await processInventoryWithAi(text);
-          } else {
-            appendAiShopMessage('user', `🎤 ${text}`);
-            await processShopWithAi(text);
-          }
-        }, 180);
-      }
+    function createEmptyWeekMenu() {
+      const menu = {};
+      for (let i = 0; i < 7; i++) menu[i] = { breakfast: null, lunch: null, dinner: null };
+      return menu;
     }
 
     function getDefaultState() {
@@ -450,18 +387,22 @@
         kids: 1,
         selectedDay: getTodayIndex(),
         enabledSlots: { breakfast: true, lunch: true, dinner: true },
-        weekMenu: DAYS.map(() => ({ breakfast: null, lunch: null, dinner: null })),
         fridge: [],
-        shoppingList: []
+        shoppingList: [],
+        weekMenu: createEmptyWeekMenu()
       };
     }
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = safeGetStorage(STORAGE_KEY);
         if (!raw) return getDefaultState();
         const parsed = JSON.parse(raw);
-        return { ...getDefaultState(), ...parsed, enabledSlots: { breakfast: true, lunch: true, dinner: true, ...(parsed.enabledSlots || {}) } };
+        if (!parsed.weekMenu) parsed.weekMenu = createEmptyWeekMenu();
+        if (!parsed.enabledSlots) parsed.enabledSlots = { breakfast: true, lunch: true, dinner: true };
+        if (!Array.isArray(parsed.fridge)) parsed.fridge = [];
+        if (!Array.isArray(parsed.shoppingList)) parsed.shoppingList = [];
+        return parsed;
       } catch (e) {
         return getDefaultState();
       }
@@ -469,8 +410,8 @@
 
     let state = loadState();
 
-    function saveState() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    function getMultiplier() {
+      return Math.max(0.5, Number(state.adults || 1) + Number(state.kids || 0) * 0.6);
     }
 
     function showToast(msg) {
@@ -482,637 +423,751 @@
       toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
     }
 
-    function getMultiplier() {
-      return Math.max(0.5, Number(state.adults || 1) + Number(state.kids || 0) * 0.6);
-    }
-
-    function getAiKey() { return localStorage.getItem(API_KEY_STORAGE) || ''; }
-    function getOpenRouterKey() { return localStorage.getItem(OPENROUTER_KEY_STORAGE) || ''; }
-
-    function updateAiStatusBadge() {
-      const btn = document.getElementById('ai-status-btn');
-      const label = document.getElementById('ai-status-label');
-      if (!btn) return;
-      const ok = Boolean(getAiKey() || getOpenRouterKey());
-      if (label) label.textContent = ok ? 'OK' : 'не підключено';
-      btn.className = ok
-        ? 'flex flex-col items-center justify-center px-2 py-0.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 transition'
-        : 'flex flex-col items-center justify-center px-2 py-0.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400 transition';
-    }
-
-    function openAiSettings() {
-      document.getElementById('gemini-api-key-input').value = getAiKey();
-      document.getElementById('openrouter-api-key-input').value = getOpenRouterKey();
-      document.getElementById('ai-modal').classList.remove('hidden');
-    }
-    function closeAiSettings() { document.getElementById('ai-modal').classList.add('hidden'); }
-    function saveAiKey() {
-      const k = document.getElementById('gemini-api-key-input').value.trim();
-      if (!k) return showToast('Встав ключ');
-      localStorage.setItem(API_KEY_STORAGE, k);
-      updateAiStatusBadge(); closeAiSettings(); showToast('Збережено');
-    }
-    function clearAiKey() { localStorage.removeItem(API_KEY_STORAGE); updateAiStatusBadge(); showToast('Видалено'); }
-    function saveOpenRouterKey() {
-      const k = document.getElementById('openrouter-api-key-input').value.trim();
-      if (!k) return showToast('Встав ключ');
-      localStorage.setItem(OPENROUTER_KEY_STORAGE, k);
-      updateAiStatusBadge(); closeAiSettings(); showToast('Збережено');
+    function saveState() {
+      safeSetStorage(STORAGE_KEY, JSON.stringify(state));
+      scheduleCloudPush();
     }
 
     function switchTab(tab) {
+      activeTab = tab;
       ['menu', 'fridge', 'shop'].forEach(t => {
-        document.getElementById('tab-' + t)?.classList.toggle('hidden', t !== tab);
+        const sec = document.getElementById('tab-' + t);
         const nav = document.getElementById('nav-' + t);
+        if (sec) sec.classList.toggle('hidden', t !== tab);
         if (nav) {
           nav.className = t === tab
-            ? 'flex flex-col items-center justify-center py-2 rounded-xl bg-emerald-500/15 text-emerald-400 transition'
-            : 'flex flex-col items-center justify-center py-2 rounded-xl hint-text transition';
+            ? 'flex flex-col items-center justify-center py-1.5 rounded-xl bg-emerald-500/15 text-emerald-400 transition'
+            : 'flex flex-col items-center justify-center py-1.5 rounded-xl hint-text transition';
         }
       });
-      document.getElementById('ai-inventory-card')?.classList.toggle('hidden', tab !== 'fridge');
-      document.getElementById('ai-shop-card')?.classList.toggle('hidden', tab !== 'shop');
-      document.getElementById('header-add-fridge-btn')?.classList.toggle('hidden', tab !== 'fridge');
+
+      const addBtn = document.getElementById('header-add-btn');
+      if (addBtn) {
+        addBtn.classList.toggle('hidden', tab !== 'fridge');
+        addBtn.classList.toggle('flex', tab === 'fridge');
+      }
+
+      document.getElementById('ai-inv-dock')?.classList.toggle('hidden', tab !== 'fridge');
+      document.getElementById('ai-shop-dock')?.classList.toggle('hidden', tab !== 'shop');
     }
 
-    function toggleMealSlot(slot) {
-      state.enabledSlots[slot] = !state.enabledSlots[slot];
-      if (!state.enabledSlots.breakfast && !state.enabledSlots.lunch && !state.enabledSlots.dinner) {
-        state.enabledSlots.breakfast = true;
-        showToast('Має бути хоча б один прийом їжі');
-      }
-      saveState();
-      renderMenu();
+    function toggleAddFridgeForm() {
+      document.getElementById('add-fridge-form')?.classList.toggle('hidden');
     }
 
     function changeFamily(type, delta) {
-      if (type === 'adults') state.adults = Math.max(1, Math.min(10, Number(state.adults || 2) + delta));
-      if (type === 'kids') state.kids = Math.max(0, Math.min(10, Number(state.kids || 0) + delta));
+      if (type === 'adults') state.adults = Math.max(1, (state.adults || 1) + delta);
+      else state.kids = Math.max(0, (state.kids || 0) + delta);
       saveState();
       renderMenu();
     }
 
-    function selectDay(idx) {
-      const todayIdx = getTodayIndex();
-      if (idx < todayIdx) {
-        showToast('Минулі дні недоступні для планування');
+    function selectDay(dayIdx) {
+      state.selectedDay = dayIdx;
+      saveState();
+      renderMenu();
+    }
+
+    function toggleMealSlot(slot) {
+      const slots = ['breakfast', 'lunch', 'dinner'];
+      const current = Boolean(state.enabledSlots[slot]);
+      const activeCount = slots.filter(s => state.enabledSlots[s]).length;
+      if (current && activeCount <= 1) {
+        showToast('Має залишитись хоча б один прийом їжі');
         return;
       }
-      state.selectedDay = idx;
+      state.enabledSlots[slot] = !current;
       saveState();
       renderMenu();
     }
 
     function toggleMealDetails(slot) {
-      expandedMeals[slot] = !expandedMeals[slot];
-      document.getElementById('meal-details-' + slot)?.classList.toggle('open', Boolean(expandedMeals[slot]));
-    }
-
-    function buildMealFromFridge(slot) {
-      const fridge = state.fridge || [];
-      if (fridge.length === 0) {
-        return {
-          title: 'Амбар порожній — додай продукти або чек',
-          ingredients: [],
-          steps: ['Додай продукти в амбар або сфотографуй чек у Комірнику.', 'Після цього згенеруй меню без вигадок.'],
-          cooked: false
-        };
-      }
-      const sorted = [...fridge].sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0));
-      const picks = sorted.slice(0, 2);
-      const titleMap = { breakfast: 'Сніданок із', lunch: 'Обід із', dinner: 'Вечеря із' };
-      const slotFactor = slot === 'breakfast' ? 0.25 : slot === 'lunch' ? 0.4 : 0.35;
-      return {
-        title: `${titleMap[slot] || 'Страва із'} ${picks.map(p => p.name).join(' та ')}`,
-        ingredients: picks.map(p => {
-          const baseQty = p.unit === 'шт'
-            ? Math.max(1, Math.round((Number(p.qty) || 1) * slotFactor))
-            : Math.min(Number(p.qty) || 100, Math.max(30, Math.round((Number(p.qty) || 100) * slotFactor)));
-          return { name: p.name, baseQty, unit: p.unit };
-        }),
-        steps: [
-          `Перевір наявність: ${picks.map(p => p.name).join(', ')}.`,
-          'Приготуй на помірному вогні 10–15 хв та подавай.'
-        ],
-        cooked: false,
-        usedSnapshot: []
-      };
-    }
-
-    function getAiInventoryContext() {
-      const fridge = state.fridge || [];
-      const totalUsed = cookedUsageLog.reduce((acc, row) => {
-        const key = `${row.name} (${row.unit})`;
-        acc[key] = (acc[key] || 0) + Number(row.qty || 0);
-        return acc;
-      }, {});
-      const usedText = Object.entries(totalUsed).map(([k, v]) => `${k}: ${v}`).join(', ') || 'нічого';
-      const fridgeText = fridge.map(f => `${f.name}: ${f.qty} ${f.unit}${f.urgent ? ' [терміново]' : ''}`).join(', ') || 'порожньо';
-      return {
-        family: `${state.adults || 2} дорослих, ${state.kids || 0} дітей (множник ${getMultiplier().toFixed(1)})`,
-        fridgeText,
-        usedText
-      };
-    }
-
-    function generateMenuWithAI() {
-      const active = ['breakfast', 'lunch', 'dinner'].filter(s => state.enabledSlots[s]);
-      active.forEach(slot => {
-        state.weekMenu[state.selectedDay][slot] = buildMealFromFridge(slot);
-      });
-      if (state.fridge.length === 0) {
-        const missing = ['Яйця, 10 шт', 'Молоко, 1 л'];
-        aiShopDrafts = Array.from(new Set([...missing, ...aiShopDrafts]));
-        appendAiShopMessage('ai', 'В амбарі порожньо — пропоную докупити базові продукти:');
-        renderAiShopDrafts();
-      }
-      saveState();
+      const key = `${state.selectedDay}_${slot}`;
+      expandedMeals[key] = !expandedMeals[key];
       renderMenu();
-      showToast('✨ Меню оновлено');
     }
 
-    function replaceMealSlot(slot) {
-      state.weekMenu[state.selectedDay][slot] = buildMealFromFridge(slot);
-      saveState();
-      renderMenu();
-      showToast('↻ Страву замінено');
-    }
-
-    function cookMealSlot(slot) {
+    function markMealCooked(slot) {
       const meal = state.weekMenu?.[state.selectedDay]?.[slot];
       if (!meal) return;
-      if (!meal.cooked) {
-        const mult = getMultiplier();
-        const usedSnapshot = [];
-        (meal.ingredients || []).forEach(ing => {
-          const item = state.fridge.find(f => f.name.toLowerCase() === String(ing.name || '').toLowerCase());
-          if (!item) return;
-          const need = Math.min(Number(item.qty || 0), Math.max(1, Math.round((Number(ing.baseQty) || 1) * mult)));
-          if (need <= 0) return;
-          item.qty = Math.max(0, Number(item.qty || 0) - need);
-          usedSnapshot.push({ id: item.id, name: item.name, qty: need, unit: item.unit, category: item.category, urgent: item.urgent });
-          cookedUsageLog.push({ name: item.name, qty: need, unit: item.unit, slot, day: state.selectedDay });
-        });
-        state.fridge = state.fridge.filter(f => f.qty > 0);
-        meal.usedSnapshot = usedSnapshot;
-        meal.cooked = true;
-        showToast('🍳 Приготовано, продукти списано з амбару');
-      } else {
-        (meal.usedSnapshot || []).forEach(snap => {
-          const existing = state.fridge.find(f => f.name.toLowerCase() === String(snap.name || '').toLowerCase());
-          if (existing) {
-            existing.qty = Number(existing.qty || 0) + Number(snap.qty || 0);
-          } else {
-            state.fridge.unshift({
-              id: snap.id || ('rest_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
-              name: snap.name,
-              qty: Number(snap.qty || 1),
-              unit: snap.unit || 'шт',
-              category: snap.category || 'fridge',
-              urgent: Boolean(snap.urgent)
-            });
-          }
-        });
-        meal.usedSnapshot = [];
-        meal.cooked = false;
-        showToast('↩ Позначено як не приготовано, списання повернуто');
-      }
+      meal.cooked = !meal.cooked;
+      saveState();
+      renderMenu();
+    }
+
+    function updateFridgeQty(id, delta) {
+      const item = state.fridge.find(f => f.id === id);
+      if (!item) return;
+      const step = item.unit === 'шт' ? 1 : 50;
+      item.qty = Math.max(0, item.qty + delta * step);
+      if (item.qty === 0) state.fridge = state.fridge.filter(f => f.id !== id);
       saveState();
       renderAll();
     }
 
-    function renderMenu() {
-      document.getElementById('adults-count').textContent = String(state.adults ?? 2);
-      document.getElementById('kids-count').textContent = String(state.kids ?? 0);
-
-      const daysBar = document.getElementById('days-bar');
-      const todayIdx = getTodayIndex();
-      daysBar.innerHTML = DAYS.map((d, i) => {
-        const isPast = i < todayIdx;
-        const isToday = i === todayIdx;
-        const active = i === state.selectedDay && !isPast;
-        let cls = 'app-card hint-text';
-        if (isPast) cls = 'bg-slate-800/40 text-slate-500 opacity-45 cursor-not-allowed';
-        else if (active) cls = 'bg-emerald-500 text-white ring-2 ring-emerald-300/60';
-        else if (isToday) cls = 'app-card text-emerald-300 border border-emerald-500/60';
-        return `<button type="button" ${isPast ? 'disabled aria-disabled="true"' : `onclick="selectDay(${i})"`} class="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition ${cls}">${d}${isToday ? ' •' : ''}</button>`;
-      }).join('');
-
-      const slotMeta = { breakfast: '☀️ Сніданок', lunch: '🍲 Обід', dinner: '🌙 Вечеря' };
-      Object.entries(slotMeta).forEach(([slot, label]) => {
-        const btn = document.getElementById('toggle-' + slot);
-        const on = Boolean(state.enabledSlots[slot]);
-        btn.textContent = `${label} ${on ? '✓' : '✕'}`;
-        btn.className = on
-          ? 'py-2 px-2 rounded-xl text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 transition'
-          : 'py-2 px-2 rounded-xl text-[11px] font-bold bg-slate-500/10 hint-text border border-slate-500/15 transition';
-      });
-
-      const fridge = state.fridge || [];
-      const ctx = getAiInventoryContext();
-      const totalUsedCount = cookedUsageLog.length;
-      document.getElementById('zero-waste-badge').textContent = `${fridge.length} в амбарі · ${totalUsedCount} списань`;
-      document.getElementById('balance-list').innerHTML = fridge.length
-        ? fridge.slice(0, 5).map(f => `<div class="flex justify-between"><span>${f.urgent ? '🔥 ' : ''}${f.name}</span><span class="text-emerald-400 font-semibold">${f.qty} ${f.unit}</span></div>`).join('') +
-          `<div class="text-[10px] hint-text pt-1">Використано для ШІ: ${ctx.usedText}</div>`
-        : 'Амбар порожній — додай продукти або чек.';
-
-      const dayMeals = state.weekMenu[state.selectedDay] || {};
-      const mult = getMultiplier();
-      const slots = [
-        { key: 'breakfast', title: '☀️ Сніданок' },
-        { key: 'lunch', title: '🍲 Обід' },
-        { key: 'dinner', title: '🌙 Вечеря' }
-      ].filter(s => state.enabledSlots[s.key]);
-
-      document.getElementById('meals-container').innerHTML = slots.map(s => {
-        const meal = dayMeals[s.key];
-        if (!meal) {
-          return `<div class="app-card rounded-2xl p-3.5 flex items-center justify-between gap-2"><span class="text-xs font-bold">${s.title}</span><button type="button" onclick="replaceMealSlot('${s.key}')" title="Замінити страву" class="w-8 h-8 rounded-full bg-slate-500/15 hover:bg-slate-500/25 text-slate-100 text-base leading-none font-semibold flex items-center justify-center shrink-0 transition">↻</button></div>`;
-        }
-        const isOpen = Boolean(expandedMeals[s.key]);
-        const ingHtml = (meal.ingredients || []).map(ing => `<li class="flex justify-between"><span>${ing.name}</span><span class="text-emerald-400 font-semibold">${Math.round((Number(ing.baseQty) || 0) * mult) || ''} ${ing.unit || ''}</span></li>`).join('');
-        const steps = Array.isArray(meal.steps) && meal.steps.length ? meal.steps : ['Підготуй наявні інгредієнти.', 'Приготуй та подавай.'];
-        return `
-          <div class="app-card rounded-2xl p-3.5 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <button type="button" onclick="toggleMealDetails('${s.key}')" class="text-left flex-1">
-                <div class="text-[10px] hint-text font-semibold">${s.title} · ${meal.cooked ? 'Приготовано' : 'Не приготовано'}</div>
-                <div class="text-xs font-bold ${meal.cooked ? 'line-through opacity-60' : ''}">${meal.title}</div>
-              </button>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" onclick="replaceMealSlot('${s.key}')" title="Замінити страву" class="w-9 h-9 rounded-full bg-slate-500/15 hover:bg-slate-500/25 text-slate-100 text-lg leading-none font-semibold flex items-center justify-center shrink-0 transition">↻</button>
-                <button type="button" onclick="cookMealSlot('${s.key}')" class="px-2.5 py-1.5 rounded-lg text-[10px] font-bold ${meal.cooked ? 'bg-emerald-500 text-white' : 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'}">${meal.cooked ? '✓ Приготував' : '🍳 Не приготовано'}</button>
-              </div>
-            </div>
-            <div id="meal-details-${s.key}" class="meal-details ${isOpen ? 'open' : ''}">
-              <div class="pt-2 border-t border-slate-500/15 space-y-2 text-[11px]">
-                ${ingHtml ? `<ul class="space-y-1">${ingHtml}</ul>` : ''}
-                <div class="space-y-1 hint-text">${steps.map(st => `<div>• ${st}</div>`).join('')}</div>
-              </div>
-            </div>
-          </div>`;
-      }).join('');
+    function removeFridgeItem(id) {
+      state.fridge = state.fridge.filter(f => f.id !== id);
+      saveState();
+      renderAll();
     }
 
-    function toggleAddFridgeForm() { document.getElementById('add-fridge-modal')?.classList.toggle('hidden'); }
-    function addFridgeItem(e) {
-      e.preventDefault();
-      const name = document.getElementById('fridge-name').value.trim();
-      const qty = Math.max(1, Number(document.getElementById('fridge-qty').value) || 1);
-      const unit = document.getElementById('fridge-unit').value || 'г';
-      const category = document.getElementById('fridge-category').value || 'fridge';
-      const urgent = Boolean(document.getElementById('fridge-urgent').checked);
-      if (!name) return;
-      state.fridge.unshift({ id: 'fr_' + Date.now(), name, qty, unit, category, urgent });
-      saveState(); renderAll(); e.target.reset(); toggleAddFridgeForm();
-      showToast(`Додано: ${name}`);
+    function toggleUrgent(id) {
+      const item = state.fridge.find(f => f.id === id);
+      if (!item) return;
+      item.urgent = !item.urgent;
+      saveState();
+      renderAll();
     }
 
     function setFridgeFilter(filter) {
       fridgeFilter = filter;
-      ['all', 'urgent', 'fridge', 'pantry', 'canned', 'fruits', 'vegetables', 'bakery', 'drinks'].forEach(k => {
-        const btn = document.getElementById('filter-' + k);
-        if (btn) btn.className = k === filter ? 'px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-500 text-white shrink-0 transition' : 'px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0 transition';
-      });
       renderFridge();
     }
 
-    function changeFridgeQty(id, delta) {
-      const it = state.fridge.find(f => f.id === id);
-      if (!it) return;
-      it.qty = Math.max(0, Number(it.qty || 0) + (it.unit === 'шт' ? delta : delta * 50));
-      if (it.qty === 0) state.fridge = state.fridge.filter(f => f.id !== id);
-      saveState(); renderAll();
-    }
+    function addFridgeItem(e) {
+      e.preventDefault();
+      const name = document.getElementById('fridge-name').value.trim();
+      const rawQty = Math.max(1, Math.round(Number(document.getElementById('fridge-qty').value) || 1));
+      const unit = document.getElementById('fridge-unit').value;
+      const price = Number(document.getElementById('fridge-price').value) || 0;
+      const packs = Math.max(0, Math.round(Number(document.getElementById('fridge-packs').value) || 0));
+      const packSize = Math.max(0, Math.round(Number(document.getElementById('fridge-pack-size').value) || 0));
+      const category = document.getElementById('fridge-category').value || 'fridge';
+      const urgent = Boolean(document.getElementById('fridge-urgent').checked);
+      if (!name) return;
 
-    function deleteFridgeItem(id) {
-      state.fridge = state.fridge.filter(f => f.id !== id);
-      saveState(); renderAll();
-    }
-
-    function renderFridge() {
-      const list = document.getElementById('fridge-list');
-      const items = (state.fridge || []).filter(f => fridgeFilter === 'all' ? true : (fridgeFilter === 'urgent' ? Boolean(f.urgent) : (f.category || 'fridge') === fridgeFilter));
-      if (!items.length) {
-        list.innerHTML = `<div class="app-card rounded-2xl p-4 text-center text-xs hint-text">Порожньо</div>`;
-        return;
+      let finalQty = rawQty;
+      let finalUnit = unit;
+      let packMeta = null;
+      if (packs > 0 && packSize > 0) {
+        finalQty = packs * packSize;
+        finalUnit = unit === 'шт' ? 'г' : unit;
+        packMeta = { packs, packSize, unit: finalUnit };
       }
-      list.innerHTML = items.map(f => {
-        const cat = CATEGORY_META[f.category] || CATEGORY_META.fridge;
-        return `
-          <div class="app-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-xs font-bold truncate">${f.urgent ? '🔥 ' : ''}${f.name}</div>
-              <div class="text-[10px] hint-text">${cat.icon} ${cat.label} · <span class="text-emerald-400 font-semibold">${f.qty} ${f.unit}</span></div>
+
+      const existing = state.fridge.find(f => f.name.toLowerCase() === name.toLowerCase() && f.unit === finalUnit);
+      if (existing) {
+        existing.qty += finalQty;
+        if (price > 0) existing.pricePerUnit = price;
+        if (urgent) existing.urgent = true;
+        if (packMeta) {
+          existing.packMeta = {
+            packs: (existing.packMeta?.packs || 0) + packMeta.packs,
+            packSize: packMeta.packSize,
+            unit: packMeta.unit
+          };
+        }
+      } else {
+        state.fridge.unshift({ id: 'm_' + Date.now(), name, qty: finalQty, unit: finalUnit, pricePerUnit: price, category, urgent, packMeta });
+      }
+      saveState();
+      renderAll();
+      e.target.reset();
+      toggleAddFridgeForm();
+      showToast(`Додано: ${name} (${finalQty} ${finalUnit})`);
+    }
+
+    function renderMenu() {
+      document.getElementById('adults-count').textContent = state.adults;
+      document.getElementById('kids-count').textContent = state.kids;
+
+      const daysBar = document.getElementById('days-bar');
+      const todayIdx = getTodayIndex();
+      daysBar.innerHTML = DAYS.map((d, i) => {
+        if (i < todayIdx) return '';
+        const isSelected = state.selectedDay === i;
+        return `<button type="button" onclick="selectDay(${i})" class="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition ${isSelected ? 'bg-emerald-500 text-slate-950' : 'app-card hint-text'}">${d}</button>`;
+      }).join('');
+
+      const slotMeta = {
+        breakfast: { icon: '☀️', label: 'Сніданок' },
+        lunch: { icon: '🍲', label: 'Обід' },
+        dinner: { icon: '🌙', label: 'Вечеря' }
+      };
+
+      ['breakfast', 'lunch', 'dinner'].forEach(slot => {
+        const btn = document.getElementById('toggle-' + slot);
+        const active = Boolean(state.enabledSlots[slot]);
+        btn.textContent = `${slotMeta[slot].icon} ${slotMeta[slot].label}`;
+        btn.className = active
+          ? 'py-2 px-2 rounded-xl text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 transition'
+          : 'py-2 px-2 rounded-xl text-[11px] font-bold bg-slate-900 hint-text border border-slate-500/15 transition';
+      });
+
+      const badge = document.getElementById('zero-waste-badge');
+      const balanceList = document.getElementById('balance-list');
+      badge.textContent = `${state.fridge.length} поз.`;
+
+      if (state.fridge.length === 0) {
+        balanceList.textContent = 'В амбарі порожньо — згенеруй меню або додай продукти.';
+      } else {
+        const urgent = state.fridge.filter(f => f.urgent);
+        balanceList.textContent = urgent.length
+          ? `Першим: ${urgent.map(u => u.name).join(', ')}`
+          : 'Продукти готові для генерації меню.';
+      }
+
+      const container = document.getElementById('meals-container');
+      const dayMenu = state.weekMenu[state.selectedDay] || {};
+      const mult = getMultiplier();
+      const activeSlots = ['breakfast', 'lunch', 'dinner'].filter(s => state.enabledSlots[s]);
+
+      container.innerHTML = activeSlots.map(slot => {
+        const meal = dayMenu[slot];
+        const meta = slotMeta[slot];
+        if (!meal) {
+          return `<div class="app-card rounded-2xl p-3.5 space-y-2.5 border-emerald-500/20">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[10px] font-bold text-emerald-400 uppercase">${meta.icon} ${meta.label}</div>
+                <div class="text-xs font-semibold mt-0.5">Поки порожньо — згенеруй або заміни</div>
+              </div>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-semibold">ШІ</span>
             </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <button type="button" onclick="changeFridgeQty('${f.id}', -1)" class="w-6 h-6 rounded-lg bg-slate-500/20 text-xs font-bold">−</button>
-              <button type="button" onclick="changeFridgeQty('${f.id}', 1)" class="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 text-xs font-bold">+</button>
-              <button type="button" onclick="deleteFridgeItem('${f.id}')" class="w-6 h-6 rounded-lg bg-rose-500/15 text-rose-400 text-xs font-bold">✕</button>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="replace-btn-${slot}" onclick="replaceSingleMealWithAI('${slot}')" class="py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-[11px] font-bold transition">🔄 Замінити</button>
+              <button type="button" onclick="generateMenuWithAI()" class="py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[11px] font-bold transition">Приготував / Меню</button>
             </div>
           </div>`;
+        }
+        const isOpen = Boolean(expandedMeals[`${state.selectedDay}_${slot}`]);
+        const ingHtml = (meal.ingredients || []).map(ing => {
+          const qty = Math.max(1, Math.round((Number(ing.baseQty) || 0) * mult));
+          return `<li class="flex justify-between text-[11px]"><span>• ${ing.name}</span><span class="text-emerald-400 font-semibold">${qty} ${ing.unit || 'г'}</span></li>`;
+        }).join('');
+        const stepsHtml = (meal.steps || []).map((st, idx) =>
+          `<li class="text-[11px]"><span class="text-emerald-400 font-bold">${idx + 1}.</span> ${st}</li>`
+        ).join('');
+
+        return `<div class="app-card rounded-2xl p-3.5 space-y-2 ${meal.cooked ? 'opacity-65' : ''}">
+          <button type="button" onclick="toggleMealDetails('${slot}')" class="w-full text-left flex items-start justify-between gap-2">
+            <div>
+              <div class="text-[10px] font-bold hint-text uppercase">${meta.icon} ${meta.label}</div>
+              <h4 class="text-sm font-bold ${meal.cooked ? 'line-through' : ''}">${meal.title}</h4>
+            </div>
+            <span class="text-xs hint-text">${isOpen ? '▲' : '▼'}</span>
+          </button>
+          <div class="meal-details ${isOpen ? 'open' : ''}">
+            <div>
+              <div class="pt-2 border-t border-slate-500/15 space-y-2">
+                <ul class="space-y-1">${ingHtml}</ul>
+                <ol class="space-y-1">${stepsHtml}</ol>
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" id="replace-btn-${slot}" onclick="replaceSingleMealWithAI('${slot}')" class="py-1.5 rounded-xl bg-slate-800 text-[11px] font-bold">🔄 Замінити</button>
+            <button type="button" onclick="markMealCooked('${slot}')" class="py-1.5 rounded-xl ${meal.cooked ? 'bg-slate-800 text-slate-300' : 'bg-emerald-500/15 text-emerald-400'} text-[11px] font-bold">${meal.cooked ? '✓ Готово' : 'Приготував'}</button>
+          </div>
+        </div>`;
       }).join('');
     }
 
-    function appendAiInvMessage(role, text) {
-      const box = document.getElementById('ai-inv-messages');
-      if (!box) return;
-      const div = document.createElement('div');
-      div.className = role === 'user' ? 'px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-200 ml-6' : 'px-3 py-1.5 rounded-xl bg-indigo-500/10 text-slate-200 mr-4';
-      div.textContent = text;
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
-    }
-
-    function clearAiInventoryChat() {
-      aiInventoryDrafts = [];
-      const box = document.getElementById('ai-inv-messages');
-      if (box) box.innerHTML = `<div class="px-3 py-2 rounded-xl bg-indigo-500/10 text-slate-200">Чат очищено.</div>`;
-      renderAiInventoryDrafts();
-    }
-
-    function renderAiInventoryDrafts() {
-      const wrap = document.getElementById('ai-inv-drafts');
-      if (!wrap) return;
-      if (!aiInventoryDrafts.length) { wrap.classList.add('hidden'); wrap.innerHTML = ''; return; }
-      wrap.classList.remove('hidden');
-      wrap.innerHTML = aiInventoryDrafts.map((item, i) => `
-        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-500/10 text-[11px]">
-          <span class="truncate font-semibold">${item.name} — ${item.qty || 1} ${item.unit || 'шт'}</span>
-          <div class="flex items-center gap-1 shrink-0">
-            <button type="button" onclick="confirmInventoryDraft(${i})" class="px-2 py-0.5 rounded-lg bg-emerald-500 text-white text-[10px] font-bold">✓ В амбар</button>
-            <button type="button" onclick="dismissInventoryDraft(${i})" class="px-1.5 py-0.5 rounded-lg bg-rose-500/15 text-rose-400 text-[10px] font-bold">✕</button>
-          </div>
-        </div>`).join('');
-    }
-
-    function confirmInventoryDraft(i) {
-      const item = aiInventoryDrafts[i];
-      if (!item || !item.name) return;
-      state.fridge.unshift({
-        id: 'ai_' + Date.now() + '_' + i,
-        name: String(item.name).trim(),
-        qty: Math.max(1, Number(item.qty) || 1),
-        unit: item.unit || 'шт',
-        category: item.category || 'fridge',
-        urgent: Boolean(item.urgent)
+    function renderFridge() {
+      ['all', 'urgent', 'fridge', 'pantry', 'vegetables', 'fruits'].forEach(f => {
+        const b = document.getElementById('filter-' + f);
+        if (!b) return;
+        b.className = fridgeFilter === f
+          ? 'px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-500 text-slate-950 shrink-0'
+          : 'px-3 py-1.5 rounded-xl text-[11px] font-bold app-card hint-text shrink-0';
       });
-      aiInventoryDrafts.splice(i, 1);
+      const el = document.getElementById('fridge-list');
+      const filtered = state.fridge.filter(item => {
+        if (fridgeFilter === 'all') return true;
+        if (fridgeFilter === 'urgent') return Boolean(item.urgent);
+        return (item.category || 'fridge') === fridgeFilter;
+      });
+      if (filtered.length === 0) {
+        el.innerHTML = `<div class="app-card rounded-2xl p-5 text-center text-xs hint-text">Порожньо</div>`;
+        return;
+      }
+      el.innerHTML = filtered.map(item => {
+        const cat = CATEGORY_META[item.category || 'fridge'] || CATEGORY_META.fridge;
+        const packLabel = item.packMeta?.packs ? `${item.packMeta.packs} × ${item.packMeta.packSize} ${item.packMeta.unit} · ` : '';
+        return `<div class="app-card rounded-2xl p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-bold truncate">${cat.icon} ${item.name}</div>
+            <div class="text-[10px] hint-text">${packLabel}${cat.label}</div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="toggleUrgent('${item.id}')" class="w-7 h-7 rounded-lg text-xs ${item.urgent ? 'bg-amber-500/25 text-amber-400' : 'bg-slate-800 hint-text'}">🔥</button>
+            <button type="button" onclick="updateFridgeQty('${item.id}', -1)" class="w-7 h-7 rounded-lg bg-slate-800 text-xs font-bold">−</button>
+            <span class="text-xs font-bold min-w-[46px] text-center">${item.qty} ${item.unit}</span>
+            <button type="button" onclick="updateFridgeQty('${item.id}', 1)" class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 text-xs font-bold">+</button>
+            <button type="button" onclick="removeFridgeItem('${item.id}')" class="w-7 h-7 rounded-lg bg-rose-500/15 text-rose-400 text-xs font-bold">✕</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function toggleShoppingItem(id) {
+      const item = state.shoppingList.find(s => s.id === id);
+      if (!item) return;
+      item.checked = !item.checked;
       saveState();
-      renderAll();
-      renderAiInventoryDrafts();
-      showToast(`Додано в амбар: ${item.name}`);
+      renderShoppingList();
     }
 
-    function dismissInventoryDraft(i) {
-      aiInventoryDrafts.splice(i, 1);
-      renderAiInventoryDrafts();
-    }
-
-    async function processInventoryWithAi(text, imageDataUrl = '') {
-      const ctx = getAiInventoryContext();
-      const prompt = `Ти асистент амбару. Сім'я: ${ctx.family}. Поточний амбар: ${ctx.fridgeText}. Вже використано/списано: ${ctx.usedText}.
-Ввід: "${text || 'фото/чек'}".
-Перевір і розпізнай ТІЛЬКИ реальні продукти (без вигадок), врахуй залишки та використане, уточни грами/шт у reply.
-Поверни ТІЛЬКИ JSON: {"reply":"...","items":[{"name":"...","qty":250,"unit":"г","category":"fridge","urgent":false}]}`;
-      const res = await callAiJson(prompt, imageDataUrl);
-      if (!res) {
-        appendAiInvMessage('ai', 'ШІ не зміг перевірити запит. Перевір ключ у налаштуваннях.');
-        return;
-      }
-      appendAiInvMessage('ai', String(res.reply || 'Перевір список і підтвердь додавання в амбар.'));
-      aiInventoryDrafts = Array.isArray(res.items) ? res.items.filter(it => it && it.name) : [];
-      renderAiInventoryDrafts();
-    }
-
-    async function sendAiInventoryMessage(e) {
-      e.preventDefault();
-      if (!requireAiOrOpenSettings()) return;
-      const inp = document.getElementById('ai-inv-input');
-      const txt = inp?.value.trim();
-      if (!txt) return;
-      inp.value = '';
-      appendAiInvMessage('user', txt);
-      await processInventoryWithAi(txt);
-    }
-
-    function openFridgeCamera() { document.getElementById('fridge-camera-input')?.click(); }
-    function openReceiptCamera() { document.getElementById('receipt-camera-input')?.click(); }
-
-    function handleFridgePhoto(e) {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async () => {
-        lastFridgeDataUrl = reader.result;
-        const box = document.getElementById('ai-inv-messages');
-        if (box) {
-          const div = document.createElement('div');
-          div.className = 'p-2 rounded-xl bg-indigo-500/15 border border-indigo-500/30 ml-6 space-y-1.5';
-          div.innerHTML = `<img src="${lastFridgeDataUrl}" alt="Фото" class="w-24 h-24 object-cover rounded-lg" /><button type="button" onclick="analyzeFridgePhotoWithAI(this)" class="w-full py-1.5 rounded-lg bg-indigo-500 text-white text-[10px] font-bold">🧾 Перевірити через ШІ</button>`;
-          box.appendChild(div);
-          box.scrollTop = box.scrollHeight;
-        }
-        e.target.value = '';
-        if (requireAiOrOpenSettings()) {
-          await processInventoryWithAi('Перевір чек або продукти на фото', lastFridgeDataUrl);
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function handleReceiptPhoto(e) {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async () => {
-        lastReceiptDataUrl = reader.result;
-        lastFridgeDataUrl = reader.result;
-        switchTab('fridge');
-        const box = document.getElementById('ai-inv-messages');
-        if (box) {
-          const div = document.createElement('div');
-          div.className = 'p-2 rounded-xl bg-indigo-500/15 border border-indigo-500/30 ml-6 space-y-1.5';
-          div.innerHTML = `<img src="${lastReceiptDataUrl}" alt="Чек" class="w-24 h-24 object-cover rounded-lg" /><button type="button" onclick="analyzeFridgePhotoWithAI(this)" class="w-full py-1.5 rounded-lg bg-indigo-500 text-white text-[10px] font-bold">🧾 Перевірити чек через ШІ</button>`;
-          box.appendChild(div);
-          box.scrollTop = box.scrollHeight;
-        }
-        e.target.value = '';
-        if (requireAiOrOpenSettings()) {
-          await processInventoryWithAi('Перевір цей чек та продукти для підтвердження в амбарі', lastReceiptDataUrl);
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-
-    async function analyzeFridgePhotoWithAI(btnEl) {
-      if (!requireAiOrOpenSettings()) return;
-      const dataUrl = lastFridgeDataUrl || lastReceiptDataUrl;
-      if (!dataUrl) return showToast('Немає фото для перевірки');
-      const btn = btnEl || null;
-      const orig = btn ? btn.textContent : '';
-      if (btn) { btn.disabled = true; btn.textContent = '⏳ Перевіряю...'; }
-      try {
-        await processInventoryWithAi('Перевір чек або продукти на фото', dataUrl);
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = orig; }
-      }
-    }
-    async function processShopWithAi(text) {
-      const ctx = getAiInventoryContext();
-      const shopText = (state.shoppingList || []).map(s => s.name).join(', ') || 'порожньо';
-      const prompt = `Ти асистент списку покупок. Сім'я: ${ctx.family}. Залишки в амбарі: ${ctx.fridgeText}. Використано: ${ctx.usedText}. Поточний список: ${shopText}.
-Користувач сказав/написав: "${text}".
-Перевір і сформуй чисті назви товарів без вигадок. Поверни ТІЛЬКИ JSON: {"reply":"...","items":["..."]}`;
-      const res = await callAiJson(prompt);
-      if (!res) {
-        appendAiShopMessage('ai', 'ШІ не зміг перевірити запит. Перевір ключ у налаштуваннях.');
-        return;
-      }
-      appendAiShopMessage('ai', String(res.reply || 'Підтвердь позиції для списку покупок.'));
-      const nextItems = Array.isArray(res.items) ? res.items.map(x => String(x || '').trim()).filter(Boolean) : [];
-      aiShopDrafts = Array.from(new Set([...nextItems, ...aiShopDrafts]));
-      renderAiShopDrafts();
-    }
-
-    async function sendAiShopMessage(e) {
-      e.preventDefault();
-      if (!requireAiOrOpenSettings()) return;
-      const inp = document.getElementById('ai-shop-input');
-      const txt = inp?.value.trim();
-      if (!txt) return;
-      inp.value = '';
-      appendAiShopMessage('user', txt);
-      await processShopWithAi(txt);
-    }
-
-    function tgMediaDown(chat, e) {
-      const st = tgMediaState[chat];
-      const btn = document.getElementById(chat === 'inv' ? 'ai-inv-media-btn' : 'ai-shop-media-btn');
-      if (btn && e && typeof e.pointerId === 'number' && typeof btn.setPointerCapture === 'function') {
-        try { btn.setPointerCapture(e.pointerId); } catch (err) {}
-      }
-      clearTimeout(st.holdTimer);
-      st.isHolding = false;
-      st.holdTimer = setTimeout(() => {
-        st.isHolding = true;
-        if (st.mode === 'photo') {
-          triggerCameraInput(chat === 'inv' ? 'fridge-camera-input' : 'receipt-camera-input');
-        } else {
-          startHoldVoice(chat);
-        }
-      }, 240);
-    }
-
-    function tgMediaUp(chat, e) {
-      const st = tgMediaState[chat];
-      const btn = document.getElementById(chat === 'inv' ? 'ai-inv-media-btn' : 'ai-shop-media-btn');
-      if (btn && e && typeof e.pointerId === 'number' && typeof btn.releasePointerCapture === 'function') {
-        try { btn.releasePointerCapture(e.pointerId); } catch (err) {}
-      }
-      clearTimeout(st.holdTimer);
-      if (st.isHolding) {
-        if (st.mode === 'voice') stopHoldVoice(chat, true);
-        st.isHolding = false;
-        return;
-      }
-      st.mode = st.mode === 'voice' ? 'photo' : 'voice';
-      if (btn) btn.textContent = st.mode === 'voice' ? '🎤' : '📷';
-    }
-
-    function tgMediaCancel(chat) {
-      const st = tgMediaState[chat];
-      clearTimeout(st.holdTimer);
-      if (st.isHolding && st.mode === 'voice') stopHoldVoice(chat, false);
-      st.isHolding = false;
-    }
-
-    function appendAiShopMessage(role, text) {
-      const box = document.getElementById('ai-shop-messages');
-      if (!box) return;
-      const div = document.createElement('div');
-      div.className = role === 'user' ? 'px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-200 ml-6' : 'px-3 py-1.5 rounded-xl bg-violet-500/10 text-slate-200 mr-4';
-      div.textContent = text;
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
-    }
-
-    function clearAiShopChat() {
-      aiShopDrafts = [];
-      const box = document.getElementById('ai-shop-messages');
-      if (box) box.innerHTML = `<div class="px-3 py-2 rounded-xl bg-violet-500/10 text-slate-200">Чат очищено.</div>`;
-      renderAiShopDrafts();
-    }
-
-    function renderAiShopDrafts() {
-      const wrap = document.getElementById('ai-shop-drafts');
-      if (!wrap) return;
-      if (!aiShopDrafts.length) { wrap.classList.add('hidden'); wrap.innerHTML = ''; return; }
-      wrap.classList.remove('hidden');
-      wrap.innerHTML = aiShopDrafts.map((item, i) => `
-        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-500/10 text-[11px]">
-          <span class="truncate font-semibold">${item}</span>
-          <button type="button" onclick="confirmShopDraft(${i})" class="px-2 py-0.5 rounded-lg bg-emerald-500 text-white text-[10px] font-bold shrink-0">✓ Додати</button>
-        </div>`).join('');
-    }
-
-    function confirmShopDraft(i) {
-      const name = aiShopDrafts[i];
-      if (!name) return;
-      state.shoppingList.unshift({ id: 'sh_' + Date.now() + '_' + i, name, checked: false });
-      aiShopDrafts.splice(i, 1);
-      saveState(); renderShoppingList(); renderAiShopDrafts();
-      showToast(`Додано до покупок: ${name}`);
-    }
-
-    function addShoppingItem(e) {
-      e.preventDefault();
-      const inp = document.getElementById('shop-item-name');
-      const name = inp?.value.trim();
-      if (!name) return;
-      state.shoppingList.unshift({ id: 'sh_' + Date.now(), name, checked: false });
-      inp.value = '';
-      saveState(); renderShoppingList();
-    }
-
-    function toggleShopItem(id) {
-      const it = state.shoppingList.find(s => s.id === id);
-      if (!it) return;
-      it.checked = !it.checked;
-      saveState(); renderShoppingList();
-    }
-
-    function deleteShopItem(id) {
+    function removeShoppingItem(id) {
       state.shoppingList = state.shoppingList.filter(s => s.id !== id);
-      saveState(); renderShoppingList();
+      saveState();
+      renderShoppingList();
     }
 
     function moveBoughtToFridge() {
       const bought = state.shoppingList.filter(s => s.checked);
-      bought.forEach((b, i) => state.fridge.unshift({ id: 'buy_' + Date.now() + '_' + i, name: b.name, qty: 1, unit: 'шт', category: 'fridge', urgent: false }));
+      if (!bought.length) return;
+      bought.forEach((b, i) => state.fridge.unshift({ id: 'shop_' + Date.now() + '_' + i, name: b.name, qty: 1, unit: 'шт', category: 'fridge', urgent: false }));
       state.shoppingList = state.shoppingList.filter(s => !s.checked);
-      saveState(); renderAll();
+      saveState();
+      renderAll();
       showToast(`Перенесено в амбар: ${bought.length}`);
     }
 
     function renderShoppingList() {
-      const list = document.getElementById('shopping-list');
+      const listEl = document.getElementById('shopping-list');
+      const badge = document.getElementById('shop-count-badge');
+      const moveBtn = document.getElementById('move-bought-btn');
       const items = state.shoppingList || [];
-      document.getElementById('shop-count-badge').textContent = `${items.length} поз.`;
-      document.getElementById('move-bought-btn').classList.toggle('hidden', !items.some(i => i.checked));
+      badge.textContent = `${items.length} поз.`;
+      moveBtn.classList.toggle('hidden', !items.some(i => i.checked));
       if (!items.length) {
-        list.innerHTML = `<div class="text-xs hint-text text-center py-2">Список порожній</div>`;
+        listEl.innerHTML = `<div class="text-[11px] hint-text text-center py-2">Список порожній</div>`;
         return;
       }
-      list.innerHTML = items.map(i => `
-        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-500/10 text-xs">
-          <button type="button" onclick="toggleShopItem('${i.id}')" class="flex items-center gap-2 text-left flex-1 min-w-0">
-            <span>${i.checked ? '✅' : '⬜'}</span>
-            <span class="truncate ${i.checked ? 'line-through opacity-60' : 'font-semibold'}">${i.name}</span>
-          </button>
-          <button type="button" onclick="deleteShopItem('${i.id}')" class="text-rose-400 font-bold px-1.5">✕</button>
-        </div>`).join('');
+      listEl.innerHTML = items.map(item => `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900">
+        <button type="button" onclick="toggleShoppingItem('${item.id}')" class="flex items-center gap-2 text-left text-xs flex-1 min-w-0">
+          <span>${item.checked ? '☑️' : '⬜'}</span>
+          <span class="truncate ${item.checked ? 'line-through opacity-60' : ''}">${item.name}</span>
+        </button>
+        <button type="button" onclick="removeShoppingItem('${item.id}')" class="text-xs text-rose-400 font-bold px-1">✕</button>
+      </div>`).join('');
+    }
+
+    // TELEGRAM-КНОПКА 🎤 / 📷 (КОРОТКИЙ ТАП = ПЕРЕМИКАЧ, УТРИМАННЯ = ГОЛОС / КАМЕРА)
+    function setupTelegramMediaButton(btnId, timerId, context) {
+      const btn = document.getElementById(btnId);
+      const timerEl = document.getElementById(timerId);
+      if (!btn) return;
+
+      let holdTimer = null;
+      let secTimer = null;
+      let seconds = 0;
+      let isHolding = false;
+      let rec = null;
+      let transcript = '';
+
+      function setMode(mode) {
+        btn.dataset.mode = mode;
+        btn.textContent = mode === 'voice' ? '🎤' : '📷';
+      }
+
+      function stopRecording(sendToAi) {
+        clearInterval(secTimer);
+        secTimer = null;
+        if (timerEl) timerEl.classList.add('hidden');
+        if (rec) {
+          try { rec.stop(); } catch (e) {}
+          rec = null;
+        }
+        const text = transcript.trim();
+        transcript = '';
+        if (sendToAi && text) {
+          if (context === 'inv') sendAiInventoryText(text);
+          else sendAiShopText(text, true);
+        }
+      }
+
+      function startRecording() {
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        seconds = 0;
+        if (timerEl) {
+          timerEl.textContent = '● Запис 0:00';
+          timerEl.classList.remove('hidden');
+        }
+        secTimer = setInterval(() => {
+          seconds += 1;
+          const m = Math.floor(seconds / 60);
+          const s = String(seconds % 60).padStart(2, '0');
+          if (timerEl) timerEl.textContent = `● Запис ${m}:${s}`;
+        }, 1000);
+
+        if (!SpeechRec) return;
+        rec = new SpeechRec();
+        rec.lang = 'uk-UA';
+        rec.interimResults = true;
+        rec.onresult = (e) => {
+          let out = '';
+          for (let i = 0; i < e.results.length; i++) out += (e.results[i][0]?.transcript || '') + ' ';
+          transcript = out.trim();
+        };
+        try { rec.start(); } catch (e) {}
+      }
+
+      function onDown(e) {
+        e.preventDefault();
+        isHolding = false;
+        holdTimer = setTimeout(() => {
+          isHolding = true;
+          const mode = btn.dataset.mode || 'voice';
+          if (mode === 'voice') startRecording();
+          else {
+            if (context === 'inv') document.getElementById('fridge-camera-input')?.click();
+            else document.getElementById('receipt-camera-input')?.click();
+          }
+        }, 280);
+      }
+
+      function onUp(e) {
+        e.preventDefault();
+        clearTimeout(holdTimer);
+        if (isHolding) {
+          isHolding = false;
+          if ((btn.dataset.mode || 'voice') === 'voice') stopRecording(true);
+          return;
+        }
+        const nextMode = (btn.dataset.mode || 'voice') === 'voice' ? 'camera' : 'voice';
+        setMode(nextMode);
+      }
+
+      btn.addEventListener('pointerdown', onDown);
+      btn.addEventListener('pointerup', onUp);
+      btn.addEventListener('pointercancel', () => {
+        clearTimeout(holdTimer);
+        if (isHolding) { isHolding = false; stopRecording(false); }
+      });
+    }
+
+    // ФОТО / ЧЕК
+    function handleFridgePhoto(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        lastFridgeDataUrl = reader.result;
+        document.getElementById('fridge-preview-img').src = lastFridgeDataUrl;
+        document.getElementById('fridge-preview-card').classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+    function cancelFridgePreview() {
+      document.getElementById('fridge-preview-card')?.classList.add('hidden');
+      lastFridgeDataUrl = '';
+    }
+    function handleReceiptPhoto(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        lastReceiptDataUrl = reader.result;
+        document.getElementById('receipt-preview-img').src = lastReceiptDataUrl;
+        document.getElementById('receipt-preview-card').classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+    function cancelReceiptPreview() {
+      document.getElementById('receipt-preview-card')?.classList.add('hidden');
+      receiptDrafts = [];
+      renderReceiptDrafts();
+    }
+
+    function parseJsonFromAiText(rawText) {
+      return JSON.parse(String(rawText || '').trim().replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim());
+    }
+    function getAiKey() { return safeGetStorage(API_KEY_STORAGE); }
+    function getOpenRouterKey() { return safeGetStorage(OPENROUTER_KEY_STORAGE); }
+
+    async function callGeminiJson(prompt, dataUrl) {
+      const apiKey = getAiKey();
+      if (!apiKey) return null;
+      const parts = [{ text: prompt }];
+      if (dataUrl) {
+        const m = String(dataUrl).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+        if (m) parts.push({ inlineData: { mimeType: m[1], data: m[2] } });
+      }
+      for (const model of ['gemini-2.5-flash', 'gemini-2.5-flash-lite']) {
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json' } })
+          });
+          const json = await res.json();
+          const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (res.ok && text) return parseJsonFromAiText(text);
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    async function callOpenRouterJson(prompt, dataUrl) {
+      const orKey = getOpenRouterKey();
+      if (!orKey) return null;
+      try {
+        const content = dataUrl
+          ? [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: dataUrl } }]
+          : prompt;
+        const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${orKey}` },
+          body: JSON.stringify({ model: 'openai/gpt-4o-mini', messages: [{ role: 'user', content }], temperature: 0.2 })
+        });
+        const json = await res.json();
+        const text = json?.choices?.[0]?.message?.content;
+        if (res.ok && text) return parseJsonFromAiText(text);
+      } catch (e) {}
+      return null;
+    }
+
+    async function analyzeFridgePhotoWithAI() {
+      if (!lastFridgeDataUrl) return;
+      if (!getAiKey() && !getOpenRouterKey()) return openAiSettings();
+      const prompt = `Розпізнай продукти на фото для амбару. Поверни ТІЛЬКИ JSON: {"question":"...","items":[{"name":"...","qty":250,"unit":"г","category":"fridge","urgent":false}]}`;
+      const res = (await callGeminiJson(prompt, lastFridgeDataUrl)) || (await callOpenRouterJson(prompt, lastFridgeDataUrl));
+      if (!res) return showToast('Помилка ШІ');
+      appendAiInvMessage('ai', res.question || 'Перевір чернетку:');
+      if (Array.isArray(res.items)) { aiInventoryDrafts = res.items; renderAiInventoryDrafts(); }
+      cancelFridgePreview();
+    }
+
+    async function analyzeReceiptPhotoWithAI() {
+      if (!lastReceiptDataUrl) return;
+      if (!getAiKey() && !getOpenRouterKey()) return openAiSettings();
+      const prompt = `Розпізнай продукти з чеку. Поверни ТІЛЬКИ JSON: {"items":[{"name":"...","qty":500,"unit":"г","price":12.5,"category":"fridge"}]}`;
+      const res = (await callGeminiJson(prompt, lastReceiptDataUrl)) || (await callOpenRouterJson(prompt, lastReceiptDataUrl));
+      if (!res || !Array.isArray(res.items)) return showToast('Помилка розпізнавання чеку');
+      receiptDrafts = res.items;
+      renderReceiptDrafts();
+    }
+
+    function renderReceiptDrafts() {
+      const wrap = document.getElementById('receipt-drafts');
+      if (!receiptDrafts.length) { wrap.classList.add('hidden'); wrap.innerHTML = ''; return; }
+      wrap.classList.remove('hidden');
+      wrap.innerHTML = receiptDrafts.map((d, idx) => `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900 text-[11px]">
+          <span class="truncate font-semibold">${d.name} (${d.qty} ${d.unit || 'г'})</span>
+          <button type="button" onclick="confirmReceiptDraft(${idx})" class="px-2 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold">✓</button>
+        </div>
+      `).join('');
+    }
+    function confirmReceiptDraft(idx) {
+      const d = receiptDrafts[idx];
+      if (!d) return;
+      state.fridge.unshift({ id: 'rec_' + Date.now() + '_' + idx, name: d.name, qty: Number(d.qty) || 1, unit: d.unit || 'г', category: d.category || 'fridge', urgent: false });
+      receiptDrafts.splice(idx, 1);
+      saveState();
+      renderAll();
+      renderReceiptDrafts();
+    }
+
+    // ШІ КОМІРНИК
+    function clearAiInventoryChat() {
+      aiInventoryHistory = [];
+      aiInventoryDrafts = [];
+      document.getElementById('ai-inv-messages').innerHTML = `<div class="px-2.5 py-1.5 rounded-xl bg-slate-900/90 text-slate-300">Очищено.</div>`;
+      renderAiInventoryDrafts();
+    }
+    function appendAiInvMessage(role, text) {
+      const box = document.getElementById('ai-inv-messages');
+      const div = document.createElement('div');
+      div.className = role === 'user' ? 'px-2.5 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-200 ml-5' : 'px-2.5 py-1.5 rounded-xl bg-slate-900/90 text-slate-200 mr-5';
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+    function renderAiInventoryDrafts() {
+      const wrap = document.getElementById('ai-inv-drafts');
+      if (!aiInventoryDrafts.length) { wrap.classList.add('hidden'); wrap.innerHTML = ''; return; }
+      wrap.classList.remove('hidden');
+      wrap.innerHTML = aiInventoryDrafts.map((d, idx) => `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900 text-[11px]">
+          <span class="truncate font-semibold">${d.name} · ${d.qty} ${d.unit || 'г'}</span>
+          <button type="button" onclick="confirmAiInventoryDraft(${idx})" class="px-2 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold">✓</button>
+        </div>
+      `).join('');
+    }
+    function confirmAiInventoryDraft(idx) {
+      const d = aiInventoryDrafts[idx];
+      if (!d) return;
+      state.fridge.unshift({ id: 'ai_' + Date.now() + '_' + idx, name: d.name, qty: Number(d.qty) || 1, unit: d.unit || 'г', category: d.category || 'fridge', urgent: Boolean(d.urgent) });
+      aiInventoryDrafts.splice(idx, 1);
+      saveState();
+      renderAll();
+      renderAiInventoryDrafts();
+    }
+    async function sendAiInventoryText(text) {
+      if (!getAiKey() && !getOpenRouterKey()) return openAiSettings();
+      appendAiInvMessage('user', text);
+      aiInventoryHistory.push({ role: 'user', text });
+      const prompt = `Амбар: ${state.fridge.map(f => `${f.name} ${f.qty}${f.unit}`).join(', ') || 'порожньо'}. Запит: "${text}". Поверни JSON: {"question":"...","items":[{"name":"...","qty":250,"unit":"г","category":"fridge","urgent":false}]}`;
+      const res = (await callGeminiJson(prompt)) || (await callOpenRouterJson(prompt));
+      if (!res) return appendAiInvMessage('ai', 'Немає відповіді від ШІ.');
+      appendAiInvMessage('ai', res.question || 'Готово.');
+      if (Array.isArray(res.items)) { aiInventoryDrafts = res.items; renderAiInventoryDrafts(); }
+    }
+    function sendAiInventoryMessage(e) {
+      e.preventDefault();
+      const inp = document.getElementById('ai-inv-input');
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = '';
+      sendAiInventoryText(text);
+    }
+
+    // ШІ ЗАКУПКИ
+    function clearAiShopChat() {
+      aiShopHistory = [];
+      aiShopDrafts = [];
+      document.getElementById('ai-shop-messages').innerHTML = `<div class="px-2.5 py-1.5 rounded-xl bg-slate-900/90 text-slate-300">Очищено.</div>`;
+      renderAiShopDrafts();
+    }
+    function appendAiShopMessage(role, text) {
+      const box = document.getElementById('ai-shop-messages');
+      const div = document.createElement('div');
+      div.className = role === 'user' ? 'px-2.5 py-1.5 rounded-xl bg-sky-500/15 text-sky-200 ml-5' : 'px-2.5 py-1.5 rounded-xl bg-slate-900/90 text-slate-200 mr-5';
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+    function renderAiShopDrafts() {
+      const wrap = document.getElementById('ai-shop-drafts');
+      if (!aiShopDrafts.length) { wrap.classList.add('hidden'); wrap.innerHTML = ''; return; }
+      wrap.classList.remove('hidden');
+      wrap.innerHTML = aiShopDrafts.map((name, idx) => `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900 text-[11px]">
+          <span class="truncate">${name}</span>
+          <button type="button" onclick="confirmAiShopDraft(${idx})" class="px-2 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold">✓</button>
+        </div>
+      `).join('');
+    }
+    function confirmAiShopDraft(idx) {
+      const name = aiShopDrafts[idx];
+      if (!name) return;
+      state.shoppingList.unshift({ id: 'sh_' + Date.now() + '_' + idx, name, checked: false });
+      aiShopDrafts.splice(idx, 1);
+      saveState();
+      renderShoppingList();
+      renderAiShopDrafts();
+    }
+    async function sendAiShopText(text, fromVoice) {
+      appendAiShopMessage('user', (fromVoice ? '🎤 ' : '') + text);
+      if (!getAiKey() && !getOpenRouterKey()) {
+        aiShopDrafts.push(text);
+        renderAiShopDrafts();
+        return;
+      }
+      const prompt = `Користувач хоче купити: "${text}". Поверни JSON: {"reply":"...","items":["..."]}`;
+      const res = (await callGeminiJson(prompt)) || (await callOpenRouterJson(prompt));
+      if (!res) { aiShopDrafts.push(text); renderAiShopDrafts(); return; }
+      appendAiShopMessage('ai', res.reply || 'Підтвердь позиції:');
+      if (Array.isArray(res.items)) { aiShopDrafts = res.items; renderAiShopDrafts(); }
+    }
+    function sendAiShopMessage(e) {
+      e.preventDefault();
+      const inp = document.getElementById('ai-shop-input');
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = '';
+      sendAiShopText(text, false);
+    }
+
+    // МЕНЮ ШІ
+    async function generateMenuWithAI() {
+      if (!getAiKey() && !getOpenRouterKey()) return openAiSettings();
+      if (!state.fridge.length) return showToast('Додай продукти в амбар');
+      const btn = document.getElementById('ai-menu-btn');
+      btn.disabled = true;
+      btn.textContent = '⏳...';
+      try {
+        const slots = ['breakfast', 'lunch', 'dinner'].filter(s => state.enabledSlots[s]);
+        const prompt = `Продукти: ${state.fridge.map(f => `${f.name} ${f.qty}${f.unit}`).join(', ')}. Склади меню (${slots.join(', ')}) для ${state.adults} дор. і ${state.kids} діт. JSON: {"breakfast":{"title":"...","ingredients":[{"name":"...","baseQty":80,"unit":"г"}],"steps":["..."]}}`;
+        const plan = (await callGeminiJson(prompt)) || (await callOpenRouterJson(prompt));
+        if (!plan) return showToast('Помилка ШІ');
+        slots.forEach(s => { if (plan[s]?.title) state.weekMenu[state.selectedDay][s] = { ...plan[s], cooked: false }; });
+        saveState();
+        renderMenu();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ Згенерувати через ШІ';
+      }
+    }
+
+    async function replaceSingleMealWithAI(slot) {
+      if (!getAiKey() && !getOpenRouterKey()) return openAiSettings();
+      if (!state.fridge.length) return showToast('Додай продукти в амбар');
+      const prompt = `Продукти: ${state.fridge.map(f => `${f.name} ${f.qty}${f.unit}`).join(', ')}. Нова страва на ${slot}. JSON: {"title":"...","ingredients":[{"name":"...","baseQty":80,"unit":"г"}],"steps":["..."]}`;
+      const meal = (await callGeminiJson(prompt)) || (await callOpenRouterJson(prompt));
+      if (!meal?.title) return showToast('Помилка ШІ');
+      state.weekMenu[state.selectedDay][slot] = { ...meal, cooked: false };
+      saveState();
+      renderMenu();
+    }
+
+    // НАЛАШТУВАННЯ ТА ХМАРА
+    function updateAiStatusBadge() {
+      const dot = document.getElementById('ai-status-dot');
+      if (!dot) return;
+      const ok = Boolean(getAiKey() || getOpenRouterKey());
+      dot.className = ok ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-amber-400';
+    }
+    function openAiSettings() {
+      document.getElementById('gemini-api-key-input').value = getAiKey();
+      document.getElementById('openrouter-api-key-input').value = getOpenRouterKey();
+      const cfg = getCloudCfg();
+      document.getElementById('sb-url-input').value = cfg.url || '';
+      document.getElementById('sb-key-input').value = cfg.key || '';
+      document.getElementById('sb-family-input').value = cfg.familyId || '';
+      document.getElementById('ai-modal').classList.remove('hidden');
+    }
+    function closeAiSettings() { document.getElementById('ai-modal').classList.add('hidden'); }
+    function saveAiKey() { safeSetStorage(API_KEY_STORAGE, document.getElementById('gemini-api-key-input').value.trim()); updateAiStatusBadge(); closeAiSettings(); showToast('Збережено'); }
+    function clearAiKey() { safeSetStorage(API_KEY_STORAGE, ''); updateAiStatusBadge(); showToast('Видалено'); }
+    function saveOpenRouterKey() { safeSetStorage(OPENROUTER_KEY_STORAGE, document.getElementById('openrouter-api-key-input').value.trim()); updateAiStatusBadge(); closeAiSettings(); showToast('Збережено'); }
+    function clearOpenRouterKey() { safeSetStorage(OPENROUTER_KEY_STORAGE, ''); updateAiStatusBadge(); showToast('Очищено'); }
+    function getCloudCfg() { try { return JSON.parse(safeGetStorage(CLOUD_SETTINGS_KEY) || '{}'); } catch (e) { return {}; } }
+    function saveCloudSettings() {
+      const url = document.getElementById('sb-url-input').value.trim().replace(/\/+$/, '');
+      const key = document.getElementById('sb-key-input').value.trim();
+      const familyId = document.getElementById('sb-family-input').value.trim();
+      if (!url || !key || !familyId) return;
+      safeSetStorage(CLOUD_SETTINGS_KEY, JSON.stringify({ url, key, familyId }));
+      document.getElementById('cloud-status-badge').textContent = familyId;
+      pushToCloud(true);
+    }
+    function clearCloudSettings() { safeSetStorage(CLOUD_SETTINGS_KEY, ''); document.getElementById('cloud-status-badge').textContent = 'вимкнено'; }
+    function scheduleCloudPush() {
+      const cfg = getCloudCfg();
+      if (!cfg.url || !cfg.key || !cfg.familyId) return;
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = setTimeout(() => pushToCloud(false), 800);
+    }
+    async function pushToCloud(showMsg) {
+      const cfg = getCloudCfg();
+      if (!cfg.url || !cfg.key || !cfg.familyId) return;
+      try {
+        await fetch(`${cfg.url}/rest/v1/kitchens`, {
+          method: 'POST',
+          headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+          body: JSON.stringify({ id: cfg.familyId, data: state, updated_at: new Date().toISOString() })
+        });
+        if (showMsg) showToast('Хмару підключено');
+      } catch (e) {}
+    }
+    async function pullFromCloud() {
+      const cfg = getCloudCfg();
+      if (!cfg.url || !cfg.key || !cfg.familyId) return;
+      try {
+        const res = await fetch(`${cfg.url}/rest/v1/kitchens?id=eq.${encodeURIComponent(cfg.familyId)}&select=data`, {
+          headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` }
+        });
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows[0]?.data) {
+          state = rows[0].data;
+          saveState();
+          renderAll();
+        }
+      } catch (e) {}
     }
 
     function renderAll() {
@@ -1122,16 +1177,24 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      if (window.Telegram?.WebApp) {
-        window.Telegram.WebApp.ready();
-        window.Telegram.WebApp.expand();
-      }
+      try {
+        if (window.Telegram?.WebApp) {
+          window.Telegram.WebApp.ready();
+          window.Telegram.WebApp.expand();
+        }
+      } catch (e) {}
       const todayIdx = getTodayIndex();
-      if (typeof state.selectedDay !== 'number' || state.selectedDay < todayIdx) {
-        state.selectedDay = todayIdx;
-      }
+      if (typeof state.selectedDay !== 'number' || state.selectedDay < todayIdx) state.selectedDay = todayIdx;
+      const modal = document.getElementById('ai-modal');
+      modal?.addEventListener('click', (e) => { if (e.target === modal) closeAiSettings(); });
+      setupTelegramMediaButton('inv-media-btn', 'inv-voice-timer', 'inv');
+      setupTelegramMediaButton('shop-media-btn', 'shop-voice-timer', 'shop');
       updateAiStatusBadge();
+      const cfg = getCloudCfg();
+      if (cfg.familyId) document.getElementById('cloud-status-badge').textContent = cfg.familyId;
+      switchTab('menu');
       renderAll();
+      pullFromCloud();
     });
   </script>
 </body>
